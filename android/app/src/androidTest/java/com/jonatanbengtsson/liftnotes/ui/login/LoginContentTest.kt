@@ -9,9 +9,12 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -51,6 +54,7 @@ class LoginContentTest {
 
     private fun usernameField() = composeRule.onNodeWithText(str(R.string.login_username))
     private fun passwordField() = composeRule.onNodeWithText(str(R.string.login_password))
+    private fun showPasswordButton() = composeRule.onNodeWithContentDescription(str(R.string.login_show_password))
     private fun loginButton() =
         composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
 
@@ -128,6 +132,24 @@ class LoginContentTest {
     }
 
     @Test
+    fun passwordCanBeShownAndHiddenAgain() {
+        setContent()
+        passwordField().performTextInput("pw")
+        showPasswordButton().assertIsOff()
+        passwordField().assertTextContains("\u2022\u2022")
+
+        showPasswordButton().performClick()
+
+        showPasswordButton().assertIsOn()
+        passwordField().assertTextContains("pw")
+
+        showPasswordButton().performClick()
+
+        showPasswordButton().assertIsOff()
+        passwordField().assertTextContains("\u2022\u2022")
+    }
+
+    @Test
     fun errorMessageIsShown() {
         setContent(errorMessage = R.string.login_error_invalid_credentials)
 
@@ -149,6 +171,7 @@ class LoginContentTest {
 
         usernameField().assertIsNotEnabled()
         passwordField().assertIsNotEnabled()
+        showPasswordButton().assertIsNotEnabled()
         loginButton().assertIsNotEnabled()
         composeRule.onNodeWithText(str(R.string.login_button)).assertDoesNotExist()
         composeRule.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
