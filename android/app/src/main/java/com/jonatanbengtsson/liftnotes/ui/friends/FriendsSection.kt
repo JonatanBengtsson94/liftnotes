@@ -27,6 +27,7 @@ import com.jonatanbengtsson.liftnotes.ui.theme.LiftnotesTheme
 /** The user's friends and friend requests, fetched each time this is shown. */
 @Composable
 fun FriendsSection(
+    onLogIn: () -> Unit,
     onFriendClick: (Friend) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: FriendsViewModel = viewModel(factory = FriendsViewModel.Factory)
@@ -38,6 +39,7 @@ fun FriendsSection(
 
     FriendsContent(
         uiState = viewModel.uiState,
+        onLogIn = onLogIn,
         onRetry = viewModel::refresh,
         onAddFriend = viewModel::openAddFriend,
         onAcceptRequest = viewModel::acceptRequest,
@@ -54,6 +56,7 @@ fun FriendsSection(
 @Composable
 fun FriendsContent(
     uiState: FriendsUiState,
+    onLogIn: () -> Unit,
     onRetry: () -> Unit,
     onAddFriend: () -> Unit,
     onAcceptRequest: (Friend) -> Unit,
@@ -63,7 +66,7 @@ fun FriendsContent(
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (!uiState.isLoggedIn) {
-            SecondaryText(stringResource(R.string.friends_not_logged_in))
+            LogInPrompt(stringResource(R.string.friends_not_logged_in), onLogIn)
             return@Column
         }
         TextButton(onClick = onAddFriend, modifier = Modifier.align(Alignment.End)) {
@@ -146,6 +149,7 @@ fun FriendsContentPreview() {
                     sentRequests = listOf(Friend(4, "dave", "Dave", "Davis"))
                 )
             ),
+            onLogIn = {},
             onRetry = {},
             onAddFriend = {},
             onAcceptRequest = {},
@@ -161,6 +165,7 @@ fun FriendsContentEmptyPreview() {
     LiftnotesTheme {
         FriendsContent(
             uiState = FriendsUiState(isLoggedIn = true, friends = Friends()),
+            onLogIn = {},
             onRetry = {},
             onAddFriend = {},
             onAcceptRequest = {},

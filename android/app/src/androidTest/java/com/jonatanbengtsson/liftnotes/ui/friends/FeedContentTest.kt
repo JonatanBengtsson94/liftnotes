@@ -52,6 +52,7 @@ class FeedContentTest {
             LiftnotesTheme {
                 FeedContent(
                     uiState = this.uiState,
+                    onLogIn = { calls += "log in" },
                     onRefresh = { calls += "refresh" },
                     onLoadMore = { calls += "more" },
                     onWorkoutClick = { friendId, workoutId -> calls += "open $workoutId of $friendId" }
@@ -173,6 +174,7 @@ class FeedContentTest {
             LiftnotesTheme {
                 FeedContent(
                     uiState = FeedUiState(isLoggedIn = true, entries = List(30) { workout(it, "Workout $it") }),
+                    onLogIn = {},
                     onRefresh = {},
                     onLoadMore = {},
                     onWorkoutClick = { _, _ -> }
@@ -210,5 +212,8 @@ class FeedContentTest {
 
         composeRule.onNodeWithText(str(R.string.feed_not_logged_in)).assertIsDisplayed()
         composeRule.onAllNodesWithText(str(R.string.feed_empty)).assertCountEquals(0)
+
+        composeRule.onNodeWithText(str(R.string.login_button)).performClick()
+        assertEquals(listOf("log in"), calls)
     }
 }

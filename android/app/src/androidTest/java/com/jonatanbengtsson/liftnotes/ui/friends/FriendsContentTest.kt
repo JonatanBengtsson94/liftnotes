@@ -35,6 +35,7 @@ class FriendsContentTest {
             LiftnotesTheme {
                 FriendsContent(
                     uiState = uiState,
+                    onLogIn = { clicks += "log in" },
                     onRetry = { clicks += "retry" },
                     onAddFriend = { clicks += "add" },
                     onAcceptRequest = { clicks += "accept ${it.username}" },
@@ -102,6 +103,9 @@ class FriendsContentTest {
         composeRule.onNodeWithText(str(R.string.friends_not_logged_in)).assertIsDisplayed()
         composeRule.onNodeWithText("Bob Brown").assertDoesNotExist()
         composeRule.onNodeWithText(str(R.string.friends_add)).assertDoesNotExist()
+
+        composeRule.onNodeWithText(str(R.string.login_button)).performClick()
+        assertEquals(listOf("log in"), clicks)
     }
 
     @Test

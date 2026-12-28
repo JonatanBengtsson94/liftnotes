@@ -43,12 +43,14 @@ import kotlin.uuid.Uuid
 /** The workouts and measurements of the user's friends. */
 @Composable
 fun FeedScreen(
+    onLogIn: () -> Unit,
     onWorkoutClick: (friendId: Int, workoutId: Uuid) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: FeedViewModel = viewModel(factory = FeedViewModel.Factory)
 ) {
     FeedContent(
         uiState = viewModel.uiState,
+        onLogIn = onLogIn,
         onRefresh = viewModel::refresh,
         onLoadMore = viewModel::loadMore,
         onWorkoutClick = { friendId, workoutId ->
@@ -64,13 +66,14 @@ fun FeedScreen(
 @Composable
 fun FeedContent(
     uiState: FeedUiState,
+    onLogIn: () -> Unit,
     onRefresh: () -> Unit,
     onLoadMore: () -> Unit,
     onWorkoutClick: (friendId: Int, workoutId: Uuid) -> Unit,
     modifier: Modifier = Modifier
 ) {
     if (!uiState.isLoggedIn) {
-        SecondaryText(stringResource(R.string.feed_not_logged_in), modifier.padding(24.dp))
+        LogInPrompt(stringResource(R.string.feed_not_logged_in), onLogIn, modifier.padding(24.dp))
         return
     }
     val listState = rememberLazyListState()
@@ -155,6 +158,7 @@ fun FeedContentPreview() {
                     )
                 )
             ),
+            onLogIn = {},
             onRefresh = {},
             onLoadMore = {},
             onWorkoutClick = { _, _ -> }
@@ -168,6 +172,7 @@ fun FeedContentEmptyPreview() {
     LiftnotesTheme {
         FeedContent(
             uiState = FeedUiState(isLoggedIn = true, entries = emptyList()),
+            onLogIn = {},
             onRefresh = {},
             onLoadMore = {},
             onWorkoutClick = { _, _ -> }

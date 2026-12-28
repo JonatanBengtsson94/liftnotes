@@ -223,6 +223,7 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                 }
                 entry<Screen.Friends> {
                     FriendsScreen(
+                        onLogIn = { backStack.navigateTo(Screen.Login) },
                         onFriendClick = { backStack.navigateTo(Screen.FriendProfile(it)) },
                         onWorkoutClick = { friendId, workoutId -> backStack.navigateTo(Screen.WorkoutDetails(workoutId, friendId)) }
                     )

@@ -27,6 +27,7 @@ private enum class FriendsTab(@StringRes val title: Int) {
 /** A tab with the user's friends and friend requests, and one with what the friends have logged. */
 @Composable
 fun FriendsScreen(
+    onLogIn: () -> Unit,
     onFriendClick: (Friend) -> Unit,
     onWorkoutClick: (friendId: Int, workoutId: Uuid) -> Unit,
     modifier: Modifier = Modifier
@@ -43,13 +44,14 @@ fun FriendsScreen(
         )
         when (selectedTab) {
             FriendsTab.Friends -> FriendsSection(
+                onLogIn = onLogIn,
                 onFriendClick = onFriendClick,
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
                     .padding(24.dp)
             )
-            FriendsTab.Feed -> FeedScreen(onWorkoutClick = onWorkoutClick, modifier = Modifier.weight(1f))
+            FriendsTab.Feed -> FeedScreen(onLogIn = onLogIn, onWorkoutClick = onWorkoutClick, modifier = Modifier.weight(1f))
         }
     }
 }
