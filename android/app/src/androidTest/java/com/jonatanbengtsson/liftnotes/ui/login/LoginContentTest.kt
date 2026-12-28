@@ -22,6 +22,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.jonatanbengtsson.liftnotes.R
+import com.jonatanbengtsson.liftnotes.ui.WithoutKeyboard
 import com.jonatanbengtsson.liftnotes.ui.theme.LiftnotesTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -39,12 +40,14 @@ class LoginContentTest {
     private fun setContent(ownerUsername: String? = null, isLoading: Boolean = false, @StringRes errorMessage: Int? = null) {
         composeRule.setContent {
             LiftnotesTheme {
-                LoginContent(
-                    ownerUsername = ownerUsername,
-                    isLoading = isLoading,
-                    errorMessage = errorMessage,
-                    onLogin = { username, password -> submitted += username to password }
-                )
+                WithoutKeyboard {
+                    LoginContent(
+                        ownerUsername = ownerUsername,
+                        isLoading = isLoading,
+                        errorMessage = errorMessage,
+                        onLogin = { username, password -> submitted += username to password }
+                    )
+                }
             }
         }
     }

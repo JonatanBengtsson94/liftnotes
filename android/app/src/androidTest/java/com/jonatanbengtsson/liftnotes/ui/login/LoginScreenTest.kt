@@ -12,6 +12,7 @@ import com.jonatanbengtsson.liftnotes.data.AuthApi
 import com.jonatanbengtsson.liftnotes.data.LoginResult
 import com.jonatanbengtsson.liftnotes.data.SessionRepository
 import com.jonatanbengtsson.liftnotes.data.SessionState
+import com.jonatanbengtsson.liftnotes.ui.WithoutKeyboard
 import com.jonatanbengtsson.liftnotes.ui.theme.LiftnotesTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
@@ -55,7 +56,7 @@ class LoginScreenTest {
         val viewModel = LoginViewModel(authApi, sessionRepository)
         composeRule.setContent {
             LiftnotesTheme {
-                LoginScreen(onLoggedIn = { loggedInCalls++ }, viewModel = viewModel)
+                WithoutKeyboard { LoginScreen(onLoggedIn = { loggedInCalls++ }, viewModel = viewModel) }
             }
         }
     }
