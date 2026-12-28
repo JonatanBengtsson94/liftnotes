@@ -147,6 +147,34 @@ class WorkoutViewModelTest {
     }
 
     @Test
+    fun `an exercise can be moved up and down, but not past the first or last`() {
+        viewModel.addExercise(squat)
+        viewModel.addExercise(benchPress)
+        viewModel.addExercise(deadlift)
+        viewModel.updateReps(squat.id, 0, "5")
+
+        viewModel.moveExercise(squat.id, by = 1)
+        assertEquals(listOf(benchPress, squat, deadlift), workoutExercises())
+        assertEquals(listOf(SetEntry(reps = "5")), setsOf(squat))
+
+        viewModel.moveExercise(squat.id, by = 5)
+        assertEquals(listOf(benchPress, deadlift, squat), workoutExercises())
+
+        viewModel.moveExercise(deadlift.id, by = -1)
+        viewModel.moveExercise(deadlift.id, by = -1)
+        assertEquals(listOf(deadlift, benchPress, squat), workoutExercises())
+    }
+
+    @Test
+    fun `moving an exercise that isn't in the workout is ignored`() {
+        viewModel.addExercise(squat)
+
+        viewModel.moveExercise(benchPress.id, by = 1)
+
+        assertEquals(listOf(squat), workoutExercises())
+    }
+
+    @Test
     fun `a removed exercise can be added again, starting over`() {
         viewModel.addExercise(squat)
         viewModel.updateReps(squat.id, 0, "5")

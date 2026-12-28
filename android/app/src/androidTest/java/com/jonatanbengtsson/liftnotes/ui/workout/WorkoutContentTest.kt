@@ -5,7 +5,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -13,20 +17,29 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasProgressBarRangeInfo
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -37,6 +50,7 @@ import com.jonatanbengtsson.liftnotes.data.WorkoutExerciseEntry
 import com.jonatanbengtsson.liftnotes.data.testId
 import com.jonatanbengtsson.liftnotes.ui.theme.LiftnotesTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -78,6 +92,10 @@ class WorkoutContentTest {
                     onCreateExercise = { setEvents += "create $it" },
                     onRenameExercise = { id, name -> setEvents += "rename $id $name" },
                     onDeleteExercise = { setEvents += "delete $it" },
+                    onMoveExercise = { id, by ->
+                        setEvents += "move $id $by"
+                        state = state.copy(workoutExercises = state.workoutExercises.withMoved(id, by))
+                    },
                     onRemoveExercise = { setEvents += "remove exercise $it" },
                     onAddSet = { setEvents += "add $it" },
                     onRemoveSet = { id, index -> setEvents += "remove $id $index" },
@@ -424,6 +442,141 @@ class WorkoutContentTest {
         setContent(WorkoutUiState(workoutExercises = listOf(WorkoutExerciseEntry(squat))))
 
         composeRule.onNodeWithContentDescription(str(R.string.workout_complete_set, 1)).assertIsNotEnabled()
+    }
+
+    private fun handleOf(exercise: Exercise) =
+        composeRule.onNodeWithContentDescription(str(R.string.workout_reorder_exercise, exercise.name))
+
+    private fun topOf(exercise: Exercise) = handleOf(exercise).getUnclippedBoundsInRoot().top
+
+    private fun drag(exercise: Exercise, distance: Dp) = handleOf(exercise).performTouchInput {
+        down(center)
+        repeat(10) { moveBy(Offset(0f, distance.toPx() / 10)) }
+        up()
+    }
+
+    @Test
+    fun draggingAnExercisePastAnotherSwapsThem() {
+        setContent(WorkoutUiState(workoutExercises = listOf(WorkoutExerciseEntry(benchPress), WorkoutExerciseEntry(squat))))
+        val (first, second) = topOf(benchPress) to topOf(squat)
+
+        drag(benchPress, 150.dp)
+
+        assertEquals(listOf("move ${benchPress.id} 1"), setEvents)
+        assertEquals(first, topOf(squat))
+        assertEquals(second, topOf(benchPress))
+
+        drag(benchPress, (-150).dp)
+
+        assertEquals("move ${benchPress.id} -1", setEvents.last())
+        assertEquals(first, topOf(benchPress))
+    }
+
+    @Test
+    fun draggingAnExercisePastSeveralMovesItPastAllOfThem() {
+        val exercises = List(4) { Exercise(testId(it + 1), "Exercise ${it + 1}") }
+        setContent(WorkoutUiState(workoutExercises = exercises.map { WorkoutExerciseEntry(it) }))
+        val third = topOf(exercises[2])
+
+        drag(exercises[0], third - topOf(exercises[0]))
+
+        assertEquals(third, topOf(exercises[0]))
+        assertTrue(topOf(exercises[1]) < topOf(exercises[2]))
+        assertTrue(topOf(exercises[3]) > third)
+    }
+
+    @Test
+    fun draggingAnExerciseLessThanHalfwayPastAnotherPutsItBack() {
+        setContent(WorkoutUiState(workoutExercises = listOf(WorkoutExerciseEntry(benchPress), WorkoutExerciseEntry(squat))))
+        val first = topOf(benchPress)
+
+        drag(benchPress, 50.dp)
+
+        assertEquals(emptyList<String>(), setEvents)
+        assertEquals(first, topOf(benchPress))
+    }
+
+    /** Drags the exercise to [y] in the list and holds it there until the list has stopped scrolling. */
+    private fun dragAndHold(exercise: Exercise, y: TouchInjectionScope.() -> Float) {
+        val handle = handleOf(exercise).getUnclippedBoundsInRoot()
+        composeRule.onRoot().performTouchInput {
+            val start = Offset((handle.left + 24.dp).toPx(), (handle.top + 24.dp).toPx())
+            down(start)
+            repeat(10) { moveBy(Offset(0f, (y() - start.y) / 10)) }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().performTouchInput { up() }
+    }
+
+    @Test
+    fun holdingADraggedExerciseAtTheEdgeScrollsAllTheWay() {
+        val exercises = List(12) { Exercise(testId(it + 1), "Exercise ${it + 1}") }
+        val dragged = exercises.first()
+        setContent(
+            WorkoutUiState(
+                workoutExercises = exercises.map { WorkoutExerciseEntry(it, List(if (it == dragged) 4 else 1) { id -> SetEntry(id = id) }) }
+            )
+        )
+        val top = topOf(dragged)
+
+        dragAndHold(dragged) { bottom - 1 }
+
+        assertTrue(topOf(dragged) > topOf(exercises.last()))
+        assertEquals(11, setEvents.sumOf { it.substringAfterLast(' ').toInt() })
+        assertTrue("Moved back up: $setEvents", setEvents.none { it.substringAfterLast(' ').toInt() < 0 })
+        setEvents.clear()
+
+        dragAndHold(dragged) { 1f }
+
+        assertEquals(top, topOf(dragged))
+        assertEquals(-11, setEvents.sumOf { it.substringAfterLast(' ').toInt() })
+        assertTrue("Moved back down: $setEvents", setEvents.none { it.substringAfterLast(' ').toInt() > 0 })
+    }
+
+    @Test
+    fun theListScrollsSteadilyWhileADraggedExerciseIsHeldAtTheTop() {
+        val exercises = List(12) { Exercise(testId(it + 1), "Exercise ${it + 1}") }
+        setContent(WorkoutUiState(workoutExercises = exercises.map { WorkoutExerciseEntry(it) }))
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(str(R.string.workout_add_exercise)))
+        val handle = handleOf(exercises.last()).getUnclippedBoundsInRoot()
+        composeRule.mainClock.autoAdvance = false
+
+        composeRule.onRoot().performTouchInput {
+            val start = Offset((handle.left + 24.dp).toPx(), (handle.top + 24.dp).toPx())
+            down(start)
+            repeat(10) { moveBy(Offset(0f, (1f - start.y) / 10)) }
+        }
+        // Where the button below the exercises is in each frame, which is null once it's off the screen.
+        val buttonTops = List(200) {
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.onAllNodesWithText(str(R.string.workout_add_exercise)).fetchSemanticsNodes().firstOrNull()?.positionInRoot?.y
+        }
+
+        assertEquals("Still on the screen: $buttonTops $setEvents", null, buttonTops.last())
+        val shown = buttonTops.map { it ?: Float.MAX_VALUE }
+        assertEquals("The list jumped back: $buttonTops", shown.sorted(), shown)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun screenReadersCanMoveAnExerciseAPlaceAtATime() {
+        setContent(WorkoutUiState(workoutExercises = listOf(WorkoutExerciseEntry(benchPress), WorkoutExerciseEntry(squat))))
+        fun actionsOf(exercise: Exercise) =
+            handleOf(exercise).fetchSemanticsNode().config[SemanticsActions.CustomActions].map { it.label }
+        assertEquals(listOf(str(R.string.reorder_move_down)), actionsOf(benchPress))
+        assertEquals(listOf(str(R.string.reorder_move_up)), actionsOf(squat))
+
+        handleOf(squat).performCustomAccessibilityActionWithLabel(str(R.string.reorder_move_up))
+
+        assertEquals(listOf("move ${squat.id} -1"), setEvents)
+        assertEquals(listOf(str(R.string.reorder_move_down)), actionsOf(squat))
+    }
+
+    @Test
+    fun aSingleExerciseCannotBeDragged() {
+        setContent(WorkoutUiState(workoutExercises = listOf(WorkoutExerciseEntry(squat))))
+
+        handleOf(squat).assertDoesNotExist()
     }
 
     @Test

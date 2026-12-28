@@ -49,7 +49,7 @@ data class ActiveWorkout(
     val startedAt: Instant? = null,
     /** What the user named the workout, empty until they do. */
     val name: String = "",
-    /** The exercises, in the order they were added. */
+    /** The exercises, in the order they're shown. */
     val exercises: List<WorkoutExerciseEntry> = emptyList(),
     /** The id the workout is saved to the server under, null until the first time it's saved. */
     val workoutId: Uuid? = null

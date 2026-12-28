@@ -53,6 +53,9 @@
     <string name="workout_picker_back">Back to workout</string>
     <string name="workout_search_exercises">Search exercises</string>
     <string name="workout_search_clear">Clear search</string>
+    <string name="workout_reorder_exercise">Reorder %1$s</string>
+    <string name="reorder_move_up">Move up</string>
+    <string name="reorder_move_down">Move down</string>
     <string name="workout_remove_exercise">Remove %1$s</string>
     <string name="workout_remove_exercise_title">Remove %1$s?</string>
     <string name="workout_remove_exercise_text">The sets you have logged for it will be removed too.</string>

@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
@@ -75,6 +75,7 @@ fun EditWorkoutScreen(
         onCreateExercise = viewModel::createExercise,
         onRenameExercise = viewModel::renameExercise,
         onDeleteExercise = viewModel::deleteExercise,
+        onMoveExercise = viewModel::moveExercise,
         onRemoveExercise = viewModel::removeExercise,
         onAddSet = viewModel::addSet,
         onRemoveSet = viewModel::removeSet,
@@ -96,6 +97,7 @@ fun EditWorkoutContent(
     onCreateExercise: (name: String) -> Unit,
     onRenameExercise: (exerciseId: Uuid, name: String) -> Unit,
     onDeleteExercise: (exerciseId: Uuid) -> Unit,
+    onMoveExercise: (exerciseId: Uuid, by: Int) -> Unit,
     onRemoveExercise: (exerciseId: Uuid) -> Unit,
     onAddSet: (exerciseId: Uuid) -> Unit,
     onRemoveSet: (exerciseId: Uuid, setIndex: Int) -> Unit,
@@ -134,6 +136,9 @@ fun EditWorkoutContent(
 
     BackHandler(enabled = uiState.hasChanges) { confirmDiscard = true }
 
+    val listState = rememberLazyListState()
+    val reorderState = rememberExerciseReorderState(listState, uiState.workoutExercises, onMoveExercise)
+
     Column(modifier = modifier.fillMaxSize()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
@@ -150,6 +155,7 @@ fun EditWorkoutContent(
         if (uiState.isLoading) return@Column
         LazyColumn(
             modifier = Modifier.weight(1f).imePadding(),
+            state = listState,
             contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -157,20 +163,17 @@ fun EditWorkoutContent(
             if (uiState.startedAt != null && uiState.completedAt != null) {
                 item { WorkoutTimes(uiState.startedAt, uiState.completedAt, onStartTimeChange, onEndTimeChange) }
             }
-            // Keys must be saveable in instance state, which a Uuid isn't.
-            items(uiState.workoutExercises, key = { it.exercise.id.toString() }) { entry ->
-                val exerciseId = entry.exercise.id
-                WorkoutExerciseCard(
-                    entry = entry,
-                    onNameClick = { onExerciseClick(exerciseId) },
-                    onRemove = { onRemoveExercise(exerciseId) },
-                    onAddSet = { onAddSet(exerciseId) },
-                    onRemoveSet = { onRemoveSet(exerciseId, it) },
-                    onToggleCompleted = null,
-                    onWeightChange = { setIndex, weightKg -> onWeightChange(exerciseId, setIndex, weightKg) },
-                    onRepsChange = { setIndex, reps -> onRepsChange(exerciseId, setIndex, reps) }
-                )
-            }
+            workoutExerciseCards(
+                entries = uiState.workoutExercises,
+                reorderState = reorderState,
+                onExerciseClick = onExerciseClick,
+                onRemoveExercise = onRemoveExercise,
+                onAddSet = onAddSet,
+                onRemoveSet = onRemoveSet,
+                onToggleSetCompleted = null,
+                onWeightChange = onWeightChange,
+                onRepsChange = onRepsChange
+            )
             item {
                 Button(onClick = { showExercisePicker = true }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.workout_add_exercise))
@@ -299,6 +302,7 @@ fun EditWorkoutContentPreview() {
             onCreateExercise = {},
             onRenameExercise = { _, _ -> },
             onDeleteExercise = {},
+            onMoveExercise = { _, _ -> },
             onRemoveExercise = {},
             onAddSet = {},
             onRemoveSet = { _, _ -> },

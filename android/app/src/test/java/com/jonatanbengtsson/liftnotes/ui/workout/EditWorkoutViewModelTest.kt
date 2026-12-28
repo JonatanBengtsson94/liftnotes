@@ -115,6 +115,16 @@ class EditWorkoutViewModelTest {
     }
 
     @Test
+    fun `a new order of the exercises is a change that's saved`() {
+        viewModel.moveExercise(dips.id, by = -1)
+        assertTrue(viewModel.uiState.hasChanges)
+
+        viewModel.save()
+
+        assertEquals(listOf(pushDay.exercises.reversed()), workoutsRepository.edits.map { it.exercises })
+    }
+
+    @Test
     fun `a created exercise is added`() {
         viewModel.createExercise("Cable Kickback")
 

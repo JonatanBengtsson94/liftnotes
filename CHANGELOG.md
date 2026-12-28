@@ -5,6 +5,7 @@
 ### Added
 - Feed tab on the friends screen with your friends' workouts and measurements, newest first. Tap a workout to open it, and pull down to check for new ones.
 - The user screen and your friends' profiles show the total number of workouts performed and measurements taken.
+- Drag an exercise by its handle to change the order, both when logging a workout and when editing a completed one. A workout started from a template has the order you used last.
 - A button to log in on the friends screen when you're logged out.
 - A button to show the password when logging in.
 - API: `GET /workouts` and `GET /measurements` can list friends' too, by their `user_id`, which can be repeated. `until` and `limit` list only some of them. All can be combined, also with `template_id`.

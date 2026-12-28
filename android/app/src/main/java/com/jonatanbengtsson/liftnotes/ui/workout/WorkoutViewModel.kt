@@ -38,7 +38,7 @@ data class WorkoutUiState(
     val startedAt: Instant? = null,
     /** What the user named the workout, empty until they do. */
     val name: String = "",
-    /** The exercises added to the workout, in the order they were added. */
+    /** The exercises added to the workout, in the order they're shown. */
     val workoutExercises: List<WorkoutExerciseEntry> = emptyList(),
     /** The exercises stored on the device, to pick from. */
     val exercises: List<Exercise> = emptyList(),
@@ -132,6 +132,9 @@ class WorkoutViewModel(
     fun deleteExercise(exerciseId: Uuid) {
         viewModelScope.launch { exercisesRepository.delete(exerciseId) }
     }
+
+    /** Moves the exercise [by] places down, or up if it's negative, but not past the first or last. */
+    fun moveExercise(exerciseId: Uuid, by: Int) = updateExercises { it.withMoved(exerciseId, by) }
 
     fun removeExercise(exerciseId: Uuid) = updateExercises { exercises ->
         exercises.filter { it.exercise.id != exerciseId }
@@ -259,6 +262,14 @@ internal val WEIGHT_INPUT = Regex("""\d{0,4}([.,]\d{0,2})?""")
 
 /** What can be typed as a set's reps. The backend stores them as a uint8, so three digits is the most it can take. */
 internal val REPS_INPUT = Regex("""\d{0,3}""")
+
+/** The entries with that of [exerciseId] moved [by] places down, or up if it's negative, but not past the first or last. */
+internal fun List<WorkoutExerciseEntry>.withMoved(exerciseId: Uuid, by: Int): List<WorkoutExerciseEntry> {
+    val from = indexOfFirst { it.exercise.id == exerciseId }
+    if (from == -1) return this
+    val to = (from + by).coerceIn(indices)
+    return toMutableList().apply { add(to, removeAt(from)) }
+}
 
 /** The sets with an uncompleted one added, prefilled with the last set's weight and reps. */
 internal fun List<SetEntry>.withAddedSet(): List<SetEntry> {

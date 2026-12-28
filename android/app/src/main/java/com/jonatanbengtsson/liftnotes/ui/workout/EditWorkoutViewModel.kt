@@ -143,6 +143,9 @@ class EditWorkoutViewModel(
         viewModelScope.launch { exercisesRepository.delete(exerciseId, isInUnsavedWorkout = isInWorkout) }
     }
 
+    /** Moves the exercise [by] places down, or up if it's negative, but not past the first or last. */
+    fun moveExercise(exerciseId: Uuid, by: Int) = updateExercises { it.withMoved(exerciseId, by) }
+
     fun removeExercise(exerciseId: Uuid) = updateExercises { exercises ->
         exercises.filter { it.exercise.id != exerciseId }
     }

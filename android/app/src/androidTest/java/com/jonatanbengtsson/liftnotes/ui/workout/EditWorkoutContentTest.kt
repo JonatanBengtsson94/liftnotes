@@ -1,10 +1,13 @@
 package com.jonatanbengtsson.liftnotes.ui.workout
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.jonatanbengtsson.liftnotes.R
@@ -49,6 +52,7 @@ class EditWorkoutContentTest {
                     onCreateExercise = {},
                     onRenameExercise = { id, name -> exerciseEvents += "rename $id $name" },
                     onDeleteExercise = { exerciseEvents += "delete $it" },
+                    onMoveExercise = { id, by -> exerciseEvents += "move $id $by" },
                     onRemoveExercise = { exerciseEvents += "remove $it" },
                     onAddSet = {},
                     onRemoveSet = { _, _ -> },
@@ -83,6 +87,19 @@ class EditWorkoutContentTest {
         composeRule.onNodeWithText(context.getString(R.string.workout_remove_exercise_confirm)).performClick()
 
         assertEquals(listOf("remove ${testId(1)}"), exerciseEvents)
+    }
+
+    @Test
+    fun exercisesCanBeDragged() {
+        setContent(unchanged.copy(workoutExercises = entries + WorkoutExerciseEntry(Exercise(testId(2), "Dips"))))
+
+        composeRule.onNodeWithContentDescription(context.getString(R.string.workout_reorder_exercise, "Dips")).performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(0f, -15.dp.toPx())) }
+            up()
+        }
+
+        assertEquals(listOf("move ${testId(2)} -1"), exerciseEvents)
     }
 
     @Test

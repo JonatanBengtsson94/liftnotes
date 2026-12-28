@@ -3,6 +3,7 @@ package com.jonatanbengtsson.liftnotes.ui.workout
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -22,7 +23,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -80,8 +84,12 @@ import com.jonatanbengtsson.liftnotes.data.Exercise
 import com.jonatanbengtsson.liftnotes.data.SetEntry
 import com.jonatanbengtsson.liftnotes.data.WorkoutExerciseEntry
 import com.jonatanbengtsson.liftnotes.ui.ConfirmationDialog
+import com.jonatanbengtsson.liftnotes.ui.DragHandle
+import com.jonatanbengtsson.liftnotes.ui.ReorderState
+import com.jonatanbengtsson.liftnotes.ui.ReorderableItem
 import com.jonatanbengtsson.liftnotes.ui.exercises.CreateExerciseButton
 import com.jonatanbengtsson.liftnotes.ui.exercises.ExerciseList
+import com.jonatanbengtsson.liftnotes.ui.rememberReorderState
 import com.jonatanbengtsson.liftnotes.ui.theme.LiftnotesTheme
 import java.time.Instant
 import kotlin.uuid.Uuid
@@ -107,6 +115,7 @@ fun WorkoutScreen(
         onCreateExercise = viewModel::createExercise,
         onRenameExercise = viewModel::renameExercise,
         onDeleteExercise = viewModel::deleteExercise,
+        onMoveExercise = viewModel::moveExercise,
         onRemoveExercise = viewModel::removeExercise,
         onAddSet = viewModel::addSet,
         onRemoveSet = viewModel::removeSet,
@@ -135,6 +144,7 @@ fun WorkoutContent(
     onCreateExercise: (name: String) -> Unit,
     onRenameExercise: (exerciseId: Uuid, name: String) -> Unit,
     onDeleteExercise: (exerciseId: Uuid) -> Unit,
+    onMoveExercise: (exerciseId: Uuid, by: Int) -> Unit,
     onRemoveExercise: (exerciseId: Uuid) -> Unit,
     onAddSet: (exerciseId: Uuid) -> Unit,
     onRemoveSet: (exerciseId: Uuid, setIndex: Int) -> Unit,
@@ -173,8 +183,12 @@ fun WorkoutContent(
         return
     }
 
+    val listState = rememberLazyListState()
+    val reorderState = rememberExerciseReorderState(listState, uiState.workoutExercises, onMoveExercise)
+
     LazyColumn(
         modifier = modifier.fillMaxSize().imePadding(),
+        state = listState,
         contentPadding = PaddingValues(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -193,20 +207,17 @@ fun WorkoutContent(
                 }
             }
         } else {
-            // Keys must be saveable in instance state, which a Uuid isn't.
-            items(uiState.workoutExercises, key = { it.exercise.id.toString() }) { entry ->
-                val exerciseId = entry.exercise.id
-                WorkoutExerciseCard(
-                    entry = entry,
-                    onNameClick = { onExerciseClick(exerciseId) },
-                    onRemove = { onRemoveExercise(exerciseId) },
-                    onAddSet = { onAddSet(exerciseId) },
-                    onRemoveSet = { onRemoveSet(exerciseId, it) },
-                    onToggleCompleted = { onToggleSetCompleted(exerciseId, it) },
-                    onWeightChange = { setIndex, weightKg -> onWeightChange(exerciseId, setIndex, weightKg) },
-                    onRepsChange = { setIndex, reps -> onRepsChange(exerciseId, setIndex, reps) }
-                )
-            }
+            workoutExerciseCards(
+                entries = uiState.workoutExercises,
+                reorderState = reorderState,
+                onExerciseClick = onExerciseClick,
+                onRemoveExercise = onRemoveExercise,
+                onAddSet = onAddSet,
+                onRemoveSet = onRemoveSet,
+                onToggleSetCompleted = onToggleSetCompleted,
+                onWeightChange = onWeightChange,
+                onRepsChange = onRepsChange
+            )
             item {
                 Button(onClick = { showExercisePicker = true }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.workout_add_exercise))
@@ -336,13 +347,66 @@ private fun WorkoutNameField(name: String, onNameChange: (String) -> Unit, modif
     )
 }
 
+private val WorkoutExerciseEntry.key: String
+    // Keys must be saveable in instance state, which a Uuid isn't.
+    get() = exercise.id.toString()
+
+/** Lets the [entries] in [workoutExerciseCards] change places. [onMoveExercise] moves one down, or up if `by` is negative. */
+@Composable
+internal fun rememberExerciseReorderState(
+    listState: LazyListState,
+    entries: List<WorkoutExerciseEntry>,
+    onMoveExercise: (exerciseId: Uuid, by: Int) -> Unit
+): ReorderState = rememberReorderState(listState, keys = entries.map { it.key }) { index, by ->
+    onMoveExercise(entries[index].exercise.id, by)
+}
+
+/**
+ * A card for each of the [entries], which can be dragged to change places if there are several. Their sets
+ * can't be completed if [onToggleSetCompleted] is null.
+ */
+internal fun LazyListScope.workoutExerciseCards(
+    entries: List<WorkoutExerciseEntry>,
+    reorderState: ReorderState,
+    onExerciseClick: (exerciseId: Uuid) -> Unit,
+    onRemoveExercise: (exerciseId: Uuid) -> Unit,
+    onAddSet: (exerciseId: Uuid) -> Unit,
+    onRemoveSet: (exerciseId: Uuid, setIndex: Int) -> Unit,
+    onToggleSetCompleted: ((exerciseId: Uuid, setIndex: Int) -> Unit)?,
+    onWeightChange: (exerciseId: Uuid, setIndex: Int, weightKg: String) -> Unit,
+    onRepsChange: (exerciseId: Uuid, setIndex: Int, reps: String) -> Unit
+) {
+    items(entries, key = { it.key }) { entry ->
+        val exerciseId = entry.exercise.id
+        ReorderableItem(reorderState, entry.key) {
+            WorkoutExerciseCard(
+                entry = entry,
+                isDragged = reorderState.draggedKey == entry.key,
+                dragHandle = if (entries.size < 2) null else {
+                    { DragHandle(reorderState, entry.key, stringResource(R.string.workout_reorder_exercise, entry.exercise.name)) }
+                },
+                onNameClick = { onExerciseClick(exerciseId) },
+                onRemove = { onRemoveExercise(exerciseId) },
+                onAddSet = { onAddSet(exerciseId) },
+                onRemoveSet = { onRemoveSet(exerciseId, it) },
+                onToggleCompleted = onToggleSetCompleted?.let { toggle -> { setIndex -> toggle(exerciseId, setIndex) } },
+                onWeightChange = { setIndex, weightKg -> onWeightChange(exerciseId, setIndex, weightKg) },
+                onRepsChange = { setIndex, reps -> onRepsChange(exerciseId, setIndex, reps) }
+            )
+        }
+    }
+}
+
 /**
  * The sets of an exercise as text fields. They can't be completed if [onToggleCompleted] is null. If any of
- * them has been filled in, [onRemove] is only called once the user has confirmed it.
+ * them has been filled in, [onRemove] is only called once the user has confirmed it. The card is raised above
+ * the others when it [isDragged] by its [dragHandle], which is null if it can't be.
  */
 @Composable
-internal fun WorkoutExerciseCard(
+private fun WorkoutExerciseCard(
     entry: WorkoutExerciseEntry,
+    isDragged: Boolean,
+    dragHandle: (@Composable () -> Unit)?,
     onNameClick: () -> Unit,
     onRemove: () -> Unit,
     onAddSet: () -> Unit,
@@ -359,14 +423,17 @@ internal fun WorkoutExerciseCard(
     val contentColor by animateColorAsState(
         if (entry.allSetsCompleted) MaterialTheme.colorScheme.onPrimaryContainer else defaultColors.contentColor
     )
+    val elevation by animateDpAsState(if (isDragged) 8.dp else 0.dp)
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = containerColor, contentColor = contentColor)
+        colors = CardDefaults.cardColors(containerColor = containerColor, contentColor = contentColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = elevation)
     ) {
         val rowPadding = PaddingValues(start = 16.dp, end = 4.dp)
         Column(modifier = Modifier.padding(vertical = 4.dp)) {
             Row(modifier = Modifier.padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (dragHandle != null) Box(modifier = Modifier.padding(start = 6.dp)) { dragHandle() }
                 Row(
                     modifier = Modifier
                         .weight(1f)
@@ -374,7 +441,7 @@ internal fun WorkoutExerciseCard(
                             onClickLabel = stringResource(R.string.workout_open_exercise_history),
                             onClick = onNameClick
                         )
-                        .padding(start = 16.dp, top = 12.dp, bottom = 12.dp),
+                        .padding(start = if (dragHandle == null) 16.dp else 0.dp, top = 12.dp, bottom = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -642,6 +709,7 @@ fun WorkoutContentPreview() {
             onCreateExercise = {},
             onRenameExercise = { _, _ -> },
             onDeleteExercise = {},
+            onMoveExercise = { _, _ -> },
             onRemoveExercise = {},
             onAddSet = {},
             onRemoveSet = { _, _ -> },
