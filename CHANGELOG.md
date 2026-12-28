@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 - 2026-12-28
 
 ### Added
 - Feed tab on the friends screen with your friends' workouts and measurements, newest first. Tap a workout to open it, and pull down to check for new ones.
