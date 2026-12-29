@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -69,14 +70,14 @@ fun FriendsContent(
             LogInPrompt(stringResource(R.string.friends_not_logged_in), onLogIn)
             return@Column
         }
-        TextButton(onClick = onAddFriend, modifier = Modifier.align(Alignment.End)) {
-            Text(stringResource(R.string.friends_add))
-        }
         if (uiState.errorMessage != null || (uiState.friends == null && uiState.isUpdating)) {
             FetchStatus(uiState.errorMessage, onRetry)
         }
         if (uiState.friends != null) {
             FriendLists(uiState.friends, canChange = !uiState.isUpdating, onAcceptRequest, onRemoveRequest, onFriendClick)
+        }
+        Button(onClick = onAddFriend, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.friends_add))
         }
     }
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- The button to add a friend is below your friends, and as wide as the one to add an exercise.
+
 ## 0.6.0 - 2026-12-28
 
 ### Added
