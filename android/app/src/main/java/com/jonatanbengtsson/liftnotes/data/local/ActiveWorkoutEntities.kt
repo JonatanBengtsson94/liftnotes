@@ -15,7 +15,8 @@ data class ActiveWorkoutEntity(
     @PrimaryKey val id: Int = 0,
     @ColumnInfo(name = "started_at") val startedAt: Instant?,
     val name: String,
-    @ColumnInfo(name = "workout_id") val workoutId: Uuid? = null
+    @ColumnInfo(name = "workout_id") val workoutId: Uuid? = null,
+    @ColumnInfo(name = "template_id") val templateId: Uuid? = null
 )
 
 @Entity(tableName = "active_workout_exercise")

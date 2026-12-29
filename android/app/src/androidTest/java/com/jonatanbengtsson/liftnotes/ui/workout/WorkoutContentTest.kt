@@ -641,18 +641,119 @@ class WorkoutContentTest {
 
     @Test
     fun savingWithEverySetCompletedDoesNotAsk() {
-        setContent(WorkoutUiState(workoutExercises = listOf(WorkoutExerciseEntry(squat, listOf(SetEntry(reps = "5", completed = true))))))
+        setContent(
+            WorkoutUiState(
+                name = "Leg day",
+                workoutExercises = listOf(WorkoutExerciseEntry(squat, listOf(SetEntry(reps = "5", completed = true))))
+            )
+        )
 
         composeRule.onNodeWithText(str(R.string.workout_save)).performClick()
 
         assertEquals(listOf("save"), setEvents)
         composeRule.onNodeWithText(str(R.string.workout_save_incomplete_title)).assertDoesNotExist()
+        composeRule.onNodeWithText(str(R.string.save_unnamed_title)).assertDoesNotExist()
+    }
+
+    private fun saveUnnamedWorkout(vararg sets: SetEntry = arrayOf(SetEntry(reps = "5", completed = true))) {
+        setContent(WorkoutUiState(workoutExercises = listOf(WorkoutExerciseEntry(squat, sets.toList()))))
+        composeRule.onNodeWithText(str(R.string.workout_save)).performClick()
+    }
+
+    @Test
+    fun savingWithoutANameAsksForOneAndSavesUnderIt() {
+        saveUnnamedWorkout()
+
+        composeRule.onNodeWithText(str(R.string.save_unnamed_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.save_unnamed_confirm)).assertIsNotEnabled()
+        assertEquals(emptyList<String>(), setEvents)
+
+        composeRule.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextInput(" Leg day ")
+        composeRule.onNodeWithText(str(R.string.save_unnamed_confirm)).performClick()
+
+        assertEquals(listOf("name Leg day", "save"), setEvents)
+        composeRule.onNodeWithText(str(R.string.save_unnamed_title)).assertDoesNotExist()
+    }
+
+    @Test
+    fun aWorkoutCanBeSavedWithoutATemplate() {
+        saveUnnamedWorkout()
+
+        composeRule.onNodeWithText(str(R.string.save_unnamed_without_template)).performClick()
+
+        assertEquals(listOf("save"), setEvents)
+        composeRule.onNodeWithText(str(R.string.save_unnamed_title)).assertDoesNotExist()
+    }
+
+    @Test
+    fun cancellingTheNameKeepsEditing() {
+        saveUnnamedWorkout()
+
+        composeRule.onNodeWithText(str(R.string.name_cancel)).performClick()
+
+        assertEquals(emptyList<String>(), setEvents)
+        composeRule.onNodeWithText(str(R.string.save_unnamed_title)).assertDoesNotExist()
+    }
+
+    private val legDayWithSquats = WorkoutUiState(
+        name = "leg day",
+        workoutExercises = listOf(WorkoutExerciseEntry(squat, listOf(SetEntry(reps = "5", completed = true)))),
+        replaceableTemplates = listOf("Leg Day")
+    )
+
+    @Test
+    fun replacingATemplateAsksFirst() {
+        setContent(legDayWithSquats)
+
+        composeRule.onNodeWithText(str(R.string.workout_save)).performClick()
+        composeRule.onNodeWithText(str(R.string.replace_template_title, "Leg Day")).assertIsDisplayed()
+        assertEquals(emptyList<String>(), setEvents)
+
+        composeRule.onNodeWithText(str(R.string.replace_template_confirm)).performClick()
+
+        assertEquals(listOf("save"), setEvents)
+        composeRule.onNodeWithText(str(R.string.replace_template_title, "Leg Day")).assertDoesNotExist()
+    }
+
+    @Test
+    fun cancellingTheReplacementKeepsEditing() {
+        setContent(legDayWithSquats)
+
+        composeRule.onNodeWithText(str(R.string.workout_save)).performClick()
+        composeRule.onNodeWithText(str(R.string.replace_template_cancel)).performClick()
+
+        assertEquals(emptyList<String>(), setEvents)
+        composeRule.onNodeWithText(str(R.string.replace_template_title, "Leg Day")).assertDoesNotExist()
+    }
+
+    @Test
+    fun namingTheWorkoutLikeATemplateWhenSavingAsksFirst() {
+        setContent(legDayWithSquats.copy(name = ""))
+
+        composeRule.onNodeWithText(str(R.string.workout_save)).performClick()
+        composeRule.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextInput("Leg day")
+        composeRule.onNodeWithText(str(R.string.save_unnamed_confirm)).performClick()
+
+        composeRule.onNodeWithText(str(R.string.replace_template_title, "Leg Day")).assertIsDisplayed()
+        assertEquals(listOf("name Leg day"), setEvents)
+    }
+
+    @Test
+    fun theNameIsAskedForAfterTheSetsNotCompleted() {
+        saveUnnamedWorkout(SetEntry(reps = "5", completed = true), SetEntry(reps = "5", id = 1))
+
+        composeRule.onNodeWithText(str(R.string.save_unnamed_title)).assertDoesNotExist()
+        composeRule.onNode(hasText(str(R.string.workout_save_incomplete_confirm)) and hasAnyAncestor(isDialog())).performClick()
+
+        composeRule.onNodeWithText(str(R.string.save_unnamed_title)).assertIsDisplayed()
+        assertEquals(emptyList<String>(), setEvents)
     }
 
     @Test
     fun savingWithSetsNotCompletedSaysHowManyAndSavesOnceConfirmed() {
         setContent(
             WorkoutUiState(
+                name = "Leg day",
                 workoutExercises = listOf(
                     WorkoutExerciseEntry(squat, listOf(SetEntry(reps = "5", completed = true), SetEntry(reps = "5", id = 1))),
                     WorkoutExerciseEntry(benchPress, listOf(SetEntry()))
@@ -731,9 +832,9 @@ class WorkoutContentTest {
     @Test
     fun aFailedSaveShowsWhy() {
         setContent(
-            WorkoutUiState(workoutExercises = listOf(WorkoutExerciseEntry(squat)), saveErrorMessage = R.string.workout_save_error_name)
+            WorkoutUiState(workoutExercises = listOf(WorkoutExerciseEntry(squat)), saveErrorMessage = R.string.workout_save_error_no_sets)
         )
 
-        composeRule.onNodeWithText(str(R.string.workout_save_error_name)).assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.workout_save_error_no_sets)).assertIsDisplayed()
     }
 }

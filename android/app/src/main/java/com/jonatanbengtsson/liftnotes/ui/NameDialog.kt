@@ -1,5 +1,7 @@
 package com.jonatanbengtsson.liftnotes.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -22,6 +24,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import com.jonatanbengtsson.liftnotes.R
 import com.jonatanbengtsson.liftnotes.ui.theme.LiftnotesTheme
 
@@ -29,6 +32,9 @@ import com.jonatanbengtsson.liftnotes.ui.theme.LiftnotesTheme
  * Asks for a name, starting from [initialName], which is selected if [replacesInitialName] so typing replaces
  * it. Typing something that [fits] says is too long is ignored. A blank name, or one [isTaken] says is in use,
  * can't be confirmed, and [takenMessage] is shown for the latter. [onConfirm] gets it trimmed.
+ *
+ * [text] is shown above the field. If [skipText] isn't null, it's on a button to go on without a name, which
+ * calls [onSkip].
  */
 @Composable
 internal fun NameDialog(
@@ -38,10 +44,13 @@ internal fun NameDialog(
     replacesInitialName: Boolean,
     capitalization: KeyboardCapitalization,
     fits: (String) -> Boolean,
-    isTaken: (String) -> Boolean,
-    takenMessage: String,
     onConfirm: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    isTaken: (String) -> Boolean = { false },
+    takenMessage: String = "",
+    text: String? = null,
+    skipText: String? = null,
+    onSkip: () -> Unit = {}
 ) {
     var value by rememberSaveable(stateSaver = TextFieldValue.Saver) {
         val selectionStart = if (replacesInitialName) 0 else initialName.length
@@ -58,21 +67,24 @@ internal fun NameDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(
-                value = value,
-                onValueChange = { if (fits(it.text)) value = it },
-                modifier = Modifier.focusRequester(focusRequester),
-                label = { Text(stringResource(R.string.name_label)) },
-                supportingText = if (taken) {
-                    { Text(takenMessage) }
-                } else {
-                    null
-                },
-                isError = taken,
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(capitalization = capitalization, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { if (canConfirm) onConfirm(name) })
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                if (text != null) Text(text)
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = { if (fits(it.text)) value = it },
+                    modifier = Modifier.focusRequester(focusRequester),
+                    label = { Text(stringResource(R.string.name_label)) },
+                    supportingText = if (taken) {
+                        { Text(takenMessage) }
+                    } else {
+                        null
+                    },
+                    isError = taken,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = capitalization, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { if (canConfirm) onConfirm(name) })
+                )
+            }
         },
         confirmButton = {
             TextButton(onClick = { onConfirm(name) }, enabled = canConfirm) {
@@ -82,6 +94,9 @@ internal fun NameDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.name_cancel))
+            }
+            if (skipText != null) {
+                TextButton(onClick = onSkip) { Text(skipText) }
             }
         }
     )

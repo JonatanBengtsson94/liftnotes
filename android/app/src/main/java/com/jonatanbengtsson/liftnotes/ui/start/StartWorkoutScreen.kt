@@ -39,6 +39,7 @@ import com.jonatanbengtsson.liftnotes.data.LatestWorkout
 import com.jonatanbengtsson.liftnotes.data.WorkoutExercise
 import com.jonatanbengtsson.liftnotes.data.WorkoutSet
 import com.jonatanbengtsson.liftnotes.data.WorkoutTemplate
+import com.jonatanbengtsson.liftnotes.data.isUnnamedWorkoutName
 import com.jonatanbengtsson.liftnotes.ui.SecondaryText
 import com.jonatanbengtsson.liftnotes.ui.theme.LiftnotesTheme
 import com.jonatanbengtsson.liftnotes.ui.workout.DiscardWorkoutDialog
@@ -180,7 +181,9 @@ fun StartWorkoutContent(
     uiState.templates.find { it.id.toString() == renamingId }?.let { template ->
         RenameTemplateDialog(
             name = template.name,
-            isTaken = { name -> uiState.templates.any { it.id != template.id && it.name.equals(name, ignoreCase = true) } },
+            isTaken = { name ->
+                isUnnamedWorkoutName(name) || uiState.templates.any { it.id != template.id && it.name.equals(name, ignoreCase = true) }
+            },
             onConfirm = { name ->
                 renamingId = null
                 onRenameTemplate(template, name)

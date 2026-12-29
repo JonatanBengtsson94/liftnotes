@@ -32,6 +32,7 @@ import com.jonatanbengtsson.liftnotes.data.RoomPendingWorkoutsRepository
 import com.jonatanbengtsson.liftnotes.data.RoomTemplatesRepository
 import com.jonatanbengtsson.liftnotes.data.SyncResult
 import com.jonatanbengtsson.liftnotes.data.TemplatesApi
+import com.jonatanbengtsson.liftnotes.data.UNNAMED_WORKOUT_NAME
 import com.jonatanbengtsson.liftnotes.data.WorkoutExercise
 import com.jonatanbengtsson.liftnotes.data.WorkoutSet
 import com.jonatanbengtsson.liftnotes.data.WorkoutsApi
@@ -43,9 +44,11 @@ import com.jonatanbengtsson.liftnotes.ui.start.StartWorkoutScreen
 import com.jonatanbengtsson.liftnotes.ui.start.StartWorkoutViewModel
 import com.jonatanbengtsson.liftnotes.ui.theme.LiftnotesTheme
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -114,7 +117,7 @@ class WorkoutScreenTest {
             StartWorkoutViewModel(templatesRepository, activeWorkoutRepository)
         }
         workoutViewModel = composeRule.runOnUiThread {
-            WorkoutViewModel(exercisesRepository, activeWorkoutRepository, workoutsRepository)
+            WorkoutViewModel(exercisesRepository, activeWorkoutRepository, workoutsRepository, templatesRepository)
         }
 
         composeRule.setContent {
@@ -188,7 +191,7 @@ class WorkoutScreenTest {
             }
         }
         composeRule.runOnIdle {
-            workoutViewModel.updateName("Leg day")
+            workoutViewModel.updateName("Squat day")
             workoutViewModel.updateWeight(squat.id, 0, "110")
             workoutViewModel.toggleSetCompleted(squat.id, 0)
         }
@@ -219,6 +222,22 @@ class WorkoutScreenTest {
         composeRule.waitUntil { composeRule.onAllNodesWithText("Leg day").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithText("Leg day").assertIsDisplayed()
         composeRule.onNodeWithText(str(R.string.start_workout_no_templates)).assertDoesNotExist()
+    }
+
+    @Test
+    fun aWorkoutSavedWithoutATemplateIsCompletedButNotAmongTheTemplates() {
+        composeRule.runOnIdle {
+            workoutViewModel.addExercise(squat)
+            workoutViewModel.updateReps(squat.id, 0, "5")
+            workoutViewModel.toggleSetCompleted(squat.id, 0)
+        }
+
+        composeRule.onNodeWithText(str(R.string.workout_save)).performClick()
+        composeRule.onNodeWithText(str(R.string.save_unnamed_without_template)).performClick()
+
+        composeRule.waitUntil { composeRule.onAllNodesWithText(str(R.string.start_workout_new)).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(listOf(UNNAMED_WORKOUT_NAME), runBlocking { workoutsRepository.completedWorkouts.first() }.map { it.name })
+        composeRule.onNodeWithText(str(R.string.start_workout_no_templates)).assertIsDisplayed()
     }
 
     @Test

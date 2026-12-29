@@ -14,13 +14,14 @@ import com.jonatanbengtsson.liftnotes.data.Exercise
 import com.jonatanbengtsson.liftnotes.data.TemplatesRepository
 import com.jonatanbengtsson.liftnotes.data.WorkoutExerciseEntry
 import com.jonatanbengtsson.liftnotes.data.WorkoutTemplate
+import com.jonatanbengtsson.liftnotes.data.isUnnamedWorkoutName
 import com.jonatanbengtsson.liftnotes.data.toUncompletedEntries
 import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.Instant
 
 data class StartWorkoutUiState(
-    /** The templates stored on the device. */
+    /** The templates stored on the device, without the one for unnamed workouts. */
     val templates: List<WorkoutTemplate> = emptyList(),
     /** A workout is in progress once it has an exercise; opening an empty one doesn't count. */
     val workoutInProgress: Boolean = false,
@@ -50,7 +51,9 @@ class StartWorkoutViewModel(
             }
         }
         viewModelScope.launch {
-            templatesRepository.templates.collect { templates -> uiState = uiState.copy(templates = templates) }
+            templatesRepository.templates.collect { templates ->
+                uiState = uiState.copy(templates = templates.filterNot { isUnnamedWorkoutName(it.name) })
+            }
         }
     }
 
@@ -73,7 +76,8 @@ class StartWorkoutViewModel(
                     exercise = Exercise(exercise.exerciseId, exercise.name),
                     sets = exercise.sets.toUncompletedEntries()
                 )
-            }
+            },
+            templateId = template.id
         )
     }
 

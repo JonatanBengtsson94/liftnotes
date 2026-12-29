@@ -159,6 +159,21 @@ fun WorkoutContent(
     var showExercisePicker by rememberSaveable { mutableStateOf(false) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     var confirmSave by rememberSaveable { mutableStateOf(false) }
+    var askForName by rememberSaveable { mutableStateOf(false) }
+    var confirmReplace by rememberSaveable { mutableStateOf(false) }
+
+    fun saveAs(name: String) {
+        if (uiState.templateReplacedBy(name) != null) confirmReplace = true else onSave()
+    }
+
+    fun saveOrAskForName() {
+        when {
+            // Saving shows that there has to be a completed set.
+            !uiState.hasCompletedSets -> onSave()
+            uiState.name.isBlank() -> askForName = true
+            else -> saveAs(uiState.name)
+        }
+    }
 
     if (showExercisePicker) {
         // Added after the navigation's back handling, so system back closes the picker before the screen.
@@ -228,7 +243,7 @@ fun WorkoutContent(
                     WorkoutActions(
                         isSaving = uiState.isSaving,
                         errorMessage = uiState.saveErrorMessage,
-                        onSave = { if (uiState.uncompletedSetsLeftOut > 0) confirmSave = true else onSave() },
+                        onSave = { if (uiState.uncompletedSetsLeftOut > 0) confirmSave = true else saveOrAskForName() },
                         onDiscard = { confirmDiscard = true }
                     )
                 }
@@ -245,10 +260,40 @@ fun WorkoutContent(
             dismissText = stringResource(R.string.workout_save_incomplete_cancel),
             onConfirm = {
                 confirmSave = false
-                onSave()
+                saveOrAskForName()
             },
             onDismiss = { confirmSave = false },
             isDestructive = false
+        )
+    }
+
+    if (askForName) {
+        SaveUnnamedWorkoutDialog(
+            onSaveAsTemplate = { name ->
+                askForName = false
+                onNameChange(name)
+                saveAs(name)
+            },
+            onSaveWithoutTemplate = {
+                askForName = false
+                onSave()
+            },
+            onDismiss = { askForName = false }
+        )
+    }
+
+    val replacedTemplate = uiState.templateReplacedBy(uiState.name)
+    if (confirmReplace && replacedTemplate != null) {
+        ConfirmationDialog(
+            title = stringResource(R.string.replace_template_title, replacedTemplate),
+            text = stringResource(R.string.replace_template_text),
+            confirmText = stringResource(R.string.replace_template_confirm),
+            dismissText = stringResource(R.string.replace_template_cancel),
+            onConfirm = {
+                confirmReplace = false
+                onSave()
+            },
+            onDismiss = { confirmReplace = false }
         )
     }
 

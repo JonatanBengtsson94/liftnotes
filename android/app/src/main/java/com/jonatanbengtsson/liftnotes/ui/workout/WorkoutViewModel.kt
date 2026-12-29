@@ -18,13 +18,18 @@ import com.jonatanbengtsson.liftnotes.data.Exercise
 import com.jonatanbengtsson.liftnotes.data.ExercisesRepository
 import com.jonatanbengtsson.liftnotes.data.FinishedWorkout
 import com.jonatanbengtsson.liftnotes.data.SetEntry
+import com.jonatanbengtsson.liftnotes.data.TemplatesRepository
+import com.jonatanbengtsson.liftnotes.data.UNNAMED_WORKOUT_NAME
 import com.jonatanbengtsson.liftnotes.data.WorkoutExercise
 import com.jonatanbengtsson.liftnotes.data.WorkoutExerciseEntry
 import com.jonatanbengtsson.liftnotes.data.WorkoutSet
+import com.jonatanbengtsson.liftnotes.data.WorkoutTemplate
 import com.jonatanbengtsson.liftnotes.data.WorkoutsRepository
 import com.jonatanbengtsson.liftnotes.data.beatenRecords
 import com.jonatanbengtsson.liftnotes.data.fitsTemplateName
+import com.jonatanbengtsson.liftnotes.data.isUnnamedWorkoutName
 import com.jonatanbengtsson.liftnotes.data.toUncompletedEntries
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import java.time.Clock
@@ -44,6 +49,8 @@ data class WorkoutUiState(
     val exercises: List<Exercise> = emptyList(),
     /** The ids of the [exercises] that are the user's own, which can be renamed and deleted. */
     val ownExerciseIds: Set<Uuid> = emptySet(),
+    /** The names of the templates that have exercises, except the one the workout was started from. */
+    val replaceableTemplates: List<String> = emptyList(),
     /** True while the workout is being saved. */
     val isSaving: Boolean = false,
     /** Why the workout couldn't be saved last time. */
@@ -59,12 +66,19 @@ data class WorkoutUiState(
             val sets = workoutExercises.flatMap { it.sets }
             return if (sets.any { it.completed }) sets.count { !it.completed } else 0
         }
+
+    /** Whether there's anything to save. */
+    val hasCompletedSets: Boolean get() = workoutExercises.any { entry -> entry.sets.any { it.completed } }
+
+    /** The one of the [replaceableTemplates] that saving the workout as [name] would replace the exercises of, if any. */
+    fun templateReplacedBy(name: String): String? = replaceableTemplates.find { it.equals(name.trim(), ignoreCase = true) }
 }
 
 class WorkoutViewModel(
     private val exercisesRepository: ExercisesRepository,
     private val activeWorkoutRepository: ActiveWorkoutRepository,
     private val workoutsRepository: WorkoutsRepository,
+    private val templatesRepository: TemplatesRepository,
     private val clock: Clock = Clock.systemUTC()
 ) : ViewModel() {
 
@@ -96,7 +110,18 @@ class WorkoutViewModel(
         viewModelScope.launch {
             workoutsRepository.completedWorkouts.collect { completedWorkouts = it }
         }
+        viewModelScope.launch {
+            combine(templatesRepository.templates, activeWorkoutRepository.workout.filterNotNull(), ::replaceableTemplates)
+                .collect { names -> uiState = uiState.copy(replaceableTemplates = names) }
+        }
     }
+
+    /** A template that has its exercises from [workout] itself, saved before, isn't one of them. */
+    private fun replaceableTemplates(templates: List<WorkoutTemplate>, workout: ActiveWorkout): List<String> =
+        templates
+            .filter { it.id != workout.templateId && !isUnnamedWorkoutName(it.name) }
+            .filter { it.latestWorkout != null && it.latestWorkout.workoutId != workout.workoutId }
+            .map { it.name }
 
     /** Ignores names longer than a template name can be. */
     fun updateName(name: String) {
@@ -202,8 +227,9 @@ class WorkoutViewModel(
 
     /**
      * Saves the workout's completed sets on the device, as completed now, for syncing to the server
-     * later, and clears the workout once it's saved. Sets that aren't completed are left out. A workout
-     * changed while it's being saved is kept instead, so saving it again replaces the saved one.
+     * later, and clears the workout once it's saved. Sets that aren't completed are left out. Without a name
+     * it's saved as [UNNAMED_WORKOUT_NAME]. A workout changed while it's being saved is kept instead, so saving
+     * it again replaces the saved one.
      */
     fun saveWorkout() {
         if (uiState.isSaving) return
@@ -215,17 +241,13 @@ class WorkoutViewModel(
             val sets = entry.sets.filter { it.completed }.map { WorkoutSet(reps = it.reps.toInt(), weightGrams = it.weightGrams) }
             if (sets.isEmpty()) null else WorkoutExercise(entry.exercise.id, entry.exercise.name, sets)
         }
-        val invalidMessage = when {
-            workout.name.isBlank() -> R.string.workout_save_error_name
-            exercises.isEmpty() -> R.string.workout_save_error_no_sets
-            else -> null
-        }
+        val invalidMessage = if (exercises.isEmpty()) R.string.workout_save_error_no_sets else null
         uiState = uiState.copy(isSaving = invalidMessage == null, saveErrorMessage = invalidMessage)
         if (invalidMessage != null) return
 
         val completedAt = clock.instant()
         val finished = FinishedWorkout(
-            name = workout.name.trim(),
+            name = workout.name.trim().ifEmpty { UNNAMED_WORKOUT_NAME },
             startedAt = workout.startedAt ?: completedAt,
             completedAt = completedAt,
             exercises = exercises
@@ -251,7 +273,12 @@ class WorkoutViewModel(
     companion object {
         val Factory = viewModelFactory {
             initializer {
-                WorkoutViewModel(appContainer.exercisesRepository, appContainer.activeWorkoutRepository, appContainer.workoutsRepository)
+                WorkoutViewModel(
+                    appContainer.exercisesRepository,
+                    appContainer.activeWorkoutRepository,
+                    appContainer.workoutsRepository,
+                    appContainer.templatesRepository
+                )
             }
         }
     }

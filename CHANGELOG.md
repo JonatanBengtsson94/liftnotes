@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+- A workout can be saved without a name. When you save it you can still name it, which makes it a template, or save it without one. It's then called "Unnamed workout" in your history and your friends' feeds.
+- Saving a workout under the name of a template it wasn't started from asks first, as the template gets the workout's exercises.
+
 ### Changed
 - The button to add a friend is below your friends, and as wide as the one to add an exercise.
 

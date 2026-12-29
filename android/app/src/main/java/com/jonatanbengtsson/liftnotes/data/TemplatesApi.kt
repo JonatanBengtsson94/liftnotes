@@ -25,6 +25,15 @@ const val MAX_TEMPLATE_NAME_LENGTH = 100
 /** Whether [name] is short enough to be a template name, counting characters as the backend does. */
 fun fitsTemplateName(name: String) = name.codePointCount(0, name.length) <= MAX_TEMPLATE_NAME_LENGTH
 
+/**
+ * The name of the template that workouts saved without a name are logged under, since the backend needs every
+ * workout to have a template. It isn't shown among the templates to start from.
+ */
+const val UNNAMED_WORKOUT_NAME = "Unnamed workout"
+
+/** Whether [name] is that of the template for workouts saved without a name, which no other template can be renamed to. */
+fun isUnnamedWorkoutName(name: String) = name.equals(UNNAMED_WORKOUT_NAME, ignoreCase = true)
+
 /** [latestWorkout] is null when no workout has been logged under the template yet. */
 data class WorkoutTemplate(val id: Uuid, val name: String, val latestWorkout: LatestWorkout?)
 

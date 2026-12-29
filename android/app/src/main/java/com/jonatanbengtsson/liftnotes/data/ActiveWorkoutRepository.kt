@@ -52,7 +52,9 @@ data class ActiveWorkout(
     /** The exercises, in the order they're shown. */
     val exercises: List<WorkoutExerciseEntry> = emptyList(),
     /** The id the workout is saved to the server under, null until the first time it's saved. */
-    val workoutId: Uuid? = null
+    val workoutId: Uuid? = null,
+    /** The template the workout was started from, or null if it was started without one. */
+    val templateId: Uuid? = null
 ) {
     /**
      * The workout with [replacement] in place of the exercise [exerciseId]. If it has both, their sets are
@@ -102,7 +104,8 @@ class RoomActiveWorkoutRepository(
                 startedAt = saved?.startedAt,
                 name = saved?.name.orEmpty(),
                 exercises = dao.getExercises().map { it.toEntry() },
-                workoutId = saved?.workoutId
+                workoutId = saved?.workoutId,
+                templateId = saved?.templateId
             )
             _workout.filterNotNull().collect { save(it) }
         }
@@ -113,7 +116,12 @@ class RoomActiveWorkoutRepository(
     }
 
     private suspend fun save(workout: ActiveWorkout) = dao.replaceWorkout(
-        workout = ActiveWorkoutEntity(startedAt = workout.startedAt, name = workout.name, workoutId = workout.workoutId),
+        workout = ActiveWorkoutEntity(
+            startedAt = workout.startedAt,
+            name = workout.name,
+            workoutId = workout.workoutId,
+            templateId = workout.templateId
+        ),
         exercises = workout.exercises.mapIndexed { position, entry ->
             ActiveWorkoutExerciseEntity(exerciseId = entry.exercise.id, name = entry.exercise.name, position = position)
         },

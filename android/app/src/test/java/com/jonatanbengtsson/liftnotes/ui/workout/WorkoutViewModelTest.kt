@@ -8,12 +8,16 @@ import com.jonatanbengtsson.liftnotes.data.CompletedWorkout
 import com.jonatanbengtsson.liftnotes.data.Exercise
 import com.jonatanbengtsson.liftnotes.data.FakeActiveWorkoutRepository
 import com.jonatanbengtsson.liftnotes.data.FakeExercisesRepository
+import com.jonatanbengtsson.liftnotes.data.FakeTemplatesRepository
 import com.jonatanbengtsson.liftnotes.data.FakeWorkoutsRepository
 import com.jonatanbengtsson.liftnotes.data.FinishedWorkout
+import com.jonatanbengtsson.liftnotes.data.LatestWorkout
 import com.jonatanbengtsson.liftnotes.data.SetEntry
+import com.jonatanbengtsson.liftnotes.data.UNNAMED_WORKOUT_NAME
 import com.jonatanbengtsson.liftnotes.data.WorkoutExercise
 import com.jonatanbengtsson.liftnotes.data.WorkoutExerciseEntry
 import com.jonatanbengtsson.liftnotes.data.WorkoutSet
+import com.jonatanbengtsson.liftnotes.data.WorkoutTemplate
 import com.jonatanbengtsson.liftnotes.data.testId
 import com.jonatanbengtsson.liftnotes.ui.login.MainDispatcherRule
 import org.junit.Assert.assertEquals
@@ -24,6 +28,7 @@ import org.junit.Test
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlin.uuid.Uuid
 
 class WorkoutViewModelTest {
 
@@ -37,13 +42,20 @@ class WorkoutViewModelTest {
     private val exercisesRepository = FakeExercisesRepository()
     private val activeWorkoutRepository = FakeActiveWorkoutRepository()
     private val workoutsRepository = FakeWorkoutsRepository()
+    private val templatesRepository = FakeTemplatesRepository()
 
     private val startedAt = Instant.parse("2026-10-04T17:00:00Z")
     private val now = Instant.parse("2026-10-04T18:00:00Z")
 
     // Created lazily so each test can set up the fakes first.
     private val viewModel by lazy {
-        WorkoutViewModel(exercisesRepository, activeWorkoutRepository, workoutsRepository, Clock.fixed(now, ZoneOffset.UTC))
+        WorkoutViewModel(
+            exercisesRepository,
+            activeWorkoutRepository,
+            workoutsRepository,
+            templatesRepository,
+            Clock.fixed(now, ZoneOffset.UTC)
+        )
     }
 
     /** A workout named Push day with one completed and one uncompleted squat set, and a bench press set without reps. */
@@ -630,15 +642,39 @@ class WorkoutViewModelTest {
     }
 
     @Test
-    fun `an unnamed workout isn't saved`() {
+    fun `a workout without a name is saved as an unnamed one`() {
         givenWorkoutToSave()
         activeWorkoutRepository.update { it.copy(name = " ") }
 
         viewModel.saveWorkout()
 
-        assertEquals(emptyList<Any>(), workoutsRepository.saves)
-        assertEquals(R.string.workout_save_error_name, viewModel.uiState.saveErrorMessage)
-        assertFalse(viewModel.uiState.isSaving)
+        assertEquals(UNNAMED_WORKOUT_NAME, workoutsRepository.saves.single().second.name)
+        assertEquals(null, viewModel.uiState.saveErrorMessage)
+    }
+
+    private fun template(n: Int, name: String, latestWorkoutId: Uuid? = testId(100 + n)) =
+        WorkoutTemplate(testId(n), name, latestWorkoutId?.let { LatestWorkout(it, startedAt, now, emptyList()) })
+
+    @Test
+    fun `saving under a template's name replaces it, ignoring case, unless it was started from it`() {
+        templatesRepository.templates.value = listOf(template(10, "Push Day"), template(11, "Leg Day"))
+        activeWorkoutRepository.update { it.copy(templateId = testId(11)) }
+
+        assertEquals("Push Day", viewModel.uiState.templateReplacedBy(" push day "))
+        assertEquals(null, viewModel.uiState.templateReplacedBy("Leg Day"))
+        assertEquals(null, viewModel.uiState.templateReplacedBy("Pull Day"))
+    }
+
+    @Test
+    fun `a template without exercises, for unnamed workouts or from the workout itself isn't replaced`() {
+        templatesRepository.templates.value = listOf(
+            template(10, "Push Day", latestWorkoutId = null),
+            template(11, UNNAMED_WORKOUT_NAME),
+            template(12, "Leg Day", latestWorkoutId = testId(20))
+        )
+        activeWorkoutRepository.update { it.copy(workoutId = testId(20)) }
+
+        assertEquals(emptyList<String>(), viewModel.uiState.replaceableTemplates)
     }
 
     @Test
@@ -655,9 +691,9 @@ class WorkoutViewModelTest {
     @Test
     fun `saving again clears the last error`() {
         givenWorkoutToSave()
-        activeWorkoutRepository.update { it.copy(name = "") }
+        viewModel.toggleSetCompleted(squat.id, 0)
         viewModel.saveWorkout()
-        viewModel.updateName("Push day")
+        viewModel.toggleSetCompleted(squat.id, 0)
 
         viewModel.saveWorkout()
 

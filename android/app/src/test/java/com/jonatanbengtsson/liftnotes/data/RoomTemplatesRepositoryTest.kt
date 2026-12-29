@@ -363,10 +363,12 @@ class RoomTemplatesRepositoryTest {
     }
 
     @Test
-    fun `a blank name, one too long, or one another template has is ignored`() = runTest {
+    fun `a blank name, one too long, the one for unnamed workouts, or one another template has is ignored`() = runTest {
         repository.refresh()
 
-        for (name in listOf("   ", "a".repeat(MAX_TEMPLATE_NAME_LENGTH + 1), "push day")) repository.rename(legDay.id, name)
+        for (name in listOf("   ", "a".repeat(MAX_TEMPLATE_NAME_LENGTH + 1), UNNAMED_WORKOUT_NAME.lowercase(), "push day")) {
+            repository.rename(legDay.id, name)
+        }
 
         assertEquals(listOf(pushDay, legDay), repository.templates.first())
     }

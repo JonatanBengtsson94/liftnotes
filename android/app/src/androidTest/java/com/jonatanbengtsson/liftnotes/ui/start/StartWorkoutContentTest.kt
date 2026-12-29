@@ -24,6 +24,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.jonatanbengtsson.liftnotes.R
 import com.jonatanbengtsson.liftnotes.data.LatestWorkout
 import com.jonatanbengtsson.liftnotes.data.MAX_TEMPLATE_NAME_LENGTH
+import com.jonatanbengtsson.liftnotes.data.UNNAMED_WORKOUT_NAME
 import com.jonatanbengtsson.liftnotes.data.WorkoutExercise
 import com.jonatanbengtsson.liftnotes.data.WorkoutSet
 import com.jonatanbengtsson.liftnotes.data.WorkoutTemplate
@@ -340,6 +341,16 @@ class StartWorkoutContentTest {
         composeRule.onNode(renameField).performTextReplacement("push day")
 
         composeRule.onNodeWithText(str(R.string.rename_template_name_taken)).assertIsDisplayed()
+        saveButton().assertIsNotEnabled()
+    }
+
+    @Test
+    fun theNameForUnnamedWorkoutsCanNotBeSaved() {
+        setContent(StartWorkoutUiState(templates = listOf(legDay)))
+
+        openRename(legDay)
+        composeRule.onNode(renameField).performTextReplacement(UNNAMED_WORKOUT_NAME)
+
         saveButton().assertIsNotEnabled()
     }
 

@@ -80,7 +80,14 @@
     </plurals>
     <string name="workout_save_incomplete_confirm">Save</string>
     <string name="workout_save_incomplete_cancel">Cancel</string>
-    <string name="workout_save_error_name">Name the workout to save it.</string>
+    <string name="save_unnamed_title">Save as a template?</string>
+    <string name="save_unnamed_text">Name the workout to save it as a template you can start from next time.</string>
+    <string name="save_unnamed_confirm">Save as template</string>
+    <string name="save_unnamed_without_template">Save without template</string>
+    <string name="replace_template_title">Replace %1$s?</string>
+    <string name="replace_template_text">You already have a template with this name. It will get this workout\'s exercises and sets instead of the ones it has. Your earlier workouts stay in your history.</string>
+    <string name="replace_template_confirm">Replace</string>
+    <string name="replace_template_cancel">Cancel</string>
     <string name="workout_save_error_no_sets">Complete at least one set to save the workout.</string>
     <string name="beaten_records_title">Congratulations!</string>
     <plurals name="beaten_records_text">

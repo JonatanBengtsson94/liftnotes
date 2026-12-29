@@ -6,6 +6,7 @@ import com.jonatanbengtsson.liftnotes.data.FakeActiveWorkoutRepository
 import com.jonatanbengtsson.liftnotes.data.FakeTemplatesRepository
 import com.jonatanbengtsson.liftnotes.data.LatestWorkout
 import com.jonatanbengtsson.liftnotes.data.SetEntry
+import com.jonatanbengtsson.liftnotes.data.UNNAMED_WORKOUT_NAME
 import com.jonatanbengtsson.liftnotes.data.WorkoutExercise
 import com.jonatanbengtsson.liftnotes.data.WorkoutExerciseEntry
 import com.jonatanbengtsson.liftnotes.data.WorkoutSet
@@ -53,6 +54,13 @@ class StartWorkoutViewModelTest {
         templatesRepository.templates.value = templates
 
         assertEquals(StartWorkoutUiState(templates = templates), viewModel.uiState)
+    }
+
+    @Test
+    fun `the template for unnamed workouts isn't shown`() {
+        templatesRepository.templates.value = templates + WorkoutTemplate(testId(3), UNNAMED_WORKOUT_NAME, latestWorkout = null)
+
+        assertEquals(templates, viewModel.uiState.templates)
     }
 
     @Test
@@ -134,7 +142,8 @@ class StartWorkoutViewModelTest {
                         listOf(SetEntry("60", "8", id = 0), SetEntry("62.5", "6", id = 1), SetEntry("62.25", "5", id = 2))
                     ),
                     WorkoutExerciseEntry(pullUp, listOf(SetEntry("", "10", id = 0)))
-                )
+                ),
+                templateId = testId(1)
             ),
             activeWorkoutRepository.workout.value
         )
@@ -145,7 +154,7 @@ class StartWorkoutViewModelTest {
     fun `starting from a template never performed starts an empty workout named after it`() {
         viewModel.startFromTemplate(templates[1])
 
-        assertEquals(ActiveWorkout(startedAt = now, name = "Leg Day"), activeWorkoutRepository.workout.value)
+        assertEquals(ActiveWorkout(startedAt = now, name = "Leg Day", templateId = testId(2)), activeWorkoutRepository.workout.value)
     }
 
     @Test
@@ -154,7 +163,7 @@ class StartWorkoutViewModelTest {
 
         viewModel.startFromTemplate(templates[1])
 
-        assertEquals(ActiveWorkout(startedAt = now, name = "Leg Day"), activeWorkoutRepository.workout.value)
+        assertEquals(ActiveWorkout(startedAt = now, name = "Leg Day", templateId = testId(2)), activeWorkoutRepository.workout.value)
     }
 
     @Test
