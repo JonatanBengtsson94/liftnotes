@@ -4,8 +4,8 @@ info:
   version: unversioned
   description: |
     **Logging in:** `POST /login` returns a `session_id` and your `user_id`. Send the `session_id` with every other
-    request as `Authorization: Bearer <session_id>`. A session ends when it hasn't been used for a while, or when the
-    backend restarts, and requests with it then get 401.
+    request as `Authorization: Bearer <session_id>`. A session ends when it hasn't been used for a while, when the
+    password is changed in another session, or when the backend restarts, and requests with it then get 401.
 
     **Ids:** exercises, templates, workouts and measurements have UUIDs, which the client can choose. That lets a client
     create things offline and send them later, and sending the same thing again is safe.
@@ -35,6 +35,8 @@ tags:
     description: Body weight and measurements.
   - name: Friends
     description: Friends can see each other's workouts and measurements, except the private ones.
+  - name: Users
+    description: Your own user. Friends are in `GET /friends`.
   - name: Health
 
 paths:
@@ -514,6 +516,79 @@ paths:
           $ref: '#/components/responses/Error'
           description: There is no user with exactly that `user_name`.
 
+  /users/{userId}:
+    parameters:
+      - $ref: '#/components/parameters/OwnUserId'
+    get:
+      tags: [Users]
+      operationId: getUser
+      summary: Get your own user
+      responses:
+        '200':
+          description: The user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/Error'
+          description: The id is invalid.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/NotYou'
+    put:
+      tags: [Users]
+      operationId: modifyUser
+      summary: Change your first and last name
+      description: The `user_name` can't be changed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModifyUserRequest'
+      responses:
+        '200':
+          description: The changed user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/Error'
+          description: The id or body is invalid, or a name is blank or too long.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/NotYou'
+
+  /users/{userId}/password:
+    parameters:
+      - $ref: '#/components/parameters/OwnUserId'
+    put:
+      tags: [Users]
+      operationId: changePassword
+      summary: Change your password
+      description: Ends all your sessions except the one the request is sent with.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '204':
+          description: The password is changed.
+        '400':
+          $ref: '#/components/responses/Error'
+          description: The id or body is invalid, or `new_password` is empty or too long.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Error'
+          description: The `current_password` is wrong, or the id isn't yours.
+
   /health:
     get:
       tags: [Health]
@@ -553,6 +628,13 @@ components:
         minItems: 1
         items:
           $ref: '#/components/schemas/UserId'
+    OwnUserId:
+      name: userId
+      in: path
+      required: true
+      description: Your own id.
+      schema:
+        $ref: '#/components/schemas/UserId'
     Limit:
       name: limit
       in: query
@@ -570,6 +652,12 @@ components:
             type: string
     Unauthorized:
       description: The `session_id` is missing, invalid or no longer in use.
+      content:
+        text/plain:
+          schema:
+            type: string
+    NotYou:
+      description: The id isn't yours, whether or not the user exists.
       content:
         text/plain:
           schema:
@@ -931,6 +1019,34 @@ components:
         last_name:
           type: string
           examples: [Brown]
+    ModifyUserRequest:
+      type: object
+      required: [first_name, last_name]
+      properties:
+        first_name:
+          type: string
+          description: Can't be blank.
+          minLength: 1
+          maxLength: 100
+          examples: [Alice]
+        last_name:
+          type: string
+          description: Can't be blank.
+          minLength: 1
+          maxLength: 100
+          examples: [Anderson]
+    ChangePasswordRequest:
+      type: object
+      required: [current_password, new_password]
+      properties:
+        current_password:
+          type: string
+          examples: [secret]
+        new_password:
+          type: string
+          description: At most 72 bytes as UTF-8.
+          minLength: 1
+          examples: [new-secret]
     FriendsResponse:
       type: object
       required: [friends, incoming_requests, sent_requests]

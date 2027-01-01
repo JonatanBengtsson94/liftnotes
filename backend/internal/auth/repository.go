@@ -60,3 +60,14 @@ func (r *InMemorySessionRepository) CreateSession(userID uint32) Session {
 
 	return session
 }
+
+// EndOtherSessions ends the user's sessions, except the one with the id
+// keptSessionId.
+func (r *InMemorySessionRepository) EndOtherSessions(userId uint32, keptSessionId uuid.UUID) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	maps.DeleteFunc(r.sessions, func(sessionId uuid.UUID, s Session) bool {
+		return s.UserId == userId && sessionId != keptSessionId
+	})
+}

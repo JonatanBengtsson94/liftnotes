@@ -22,13 +22,7 @@ func NewAuthMiddleware(service SessionValidator) *AuthMiddleware {
 
 func (m *AuthMiddleware) RequireAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if token == "" {
-			http.Error(w, "Unauthorized", http.StatusUnauthorized)
-			return
-		}
-
-		sessionId, err := uuid.Parse(token)
+		sessionId, err := sessionIdFromRequest(r)
 		if err != nil {
 			http.Error(w, "Unauthorized", http.StatusUnauthorized)
 			return
@@ -42,4 +36,9 @@ func (m *AuthMiddleware) RequireAuth(next http.Handler) http.Handler {
 
 		next.ServeHTTP(w, r.WithContext(identity.ContextWithUserId(r.Context(), userId)))
 	})
+}
+
+// sessionIdFromRequest returns the session id that r has as its bearer token.
+func sessionIdFromRequest(r *http.Request) (uuid.UUID, error) {
+	return uuid.Parse(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
 }

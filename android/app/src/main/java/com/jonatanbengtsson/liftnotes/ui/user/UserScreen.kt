@@ -9,9 +9,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +35,7 @@ import kotlin.uuid.Uuid
 @Composable
 fun UserScreen(
     onLogIn: () -> Unit,
+    onEditProfile: () -> Unit,
     onWorkoutClick: (workoutId: Uuid) -> Unit,
     onMeasurementClick: (measurementId: Uuid) -> Unit,
     modifier: Modifier = Modifier,
@@ -40,6 +45,7 @@ fun UserScreen(
         uiState = viewModel.uiState,
         today = rememberToday(),
         onLogIn = onLogIn,
+        onEditProfile = onEditProfile,
         onWorkoutClick = onWorkoutClick,
         onMeasurementClick = onMeasurementClick,
         modifier = modifier
@@ -51,6 +57,7 @@ fun UserContent(
     uiState: UserUiState,
     today: LocalDate,
     onLogIn: () -> Unit,
+    onEditProfile: () -> Unit,
     onWorkoutClick: (workoutId: Uuid) -> Unit,
     onMeasurementClick: (measurementId: Uuid) -> Unit,
     modifier: Modifier = Modifier
@@ -62,18 +69,25 @@ fun UserContent(
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (uiState.username == null) {
-                Text(text = stringResource(R.string.user_not_logged_in), style = MaterialTheme.typography.headlineMedium)
-            } else {
-                Text(
-                    text = stringResource(if (uiState.isLoggedIn) R.string.user_logged_in_as else R.string.user_logged_out),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(text = uiState.username, style = MaterialTheme.typography.headlineMedium)
+        Row {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (uiState.username == null) {
+                    Text(text = stringResource(R.string.user_not_logged_in), style = MaterialTheme.typography.headlineMedium)
+                } else {
+                    Text(
+                        text = stringResource(if (uiState.isLoggedIn) R.string.user_logged_in_as else R.string.user_logged_out),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(text = uiState.username, style = MaterialTheme.typography.headlineMedium)
+                }
+                SyncStatus(uiState)
             }
-            SyncStatus(uiState)
+            if (uiState.isLoggedIn) {
+                IconButton(onClick = onEditProfile) {
+                    Icon(imageVector = Icons.Filled.Edit, contentDescription = stringResource(R.string.user_edit_profile))
+                }
+            }
         }
         if (!uiState.isLoggedIn) {
             Button(onClick = onLogIn, modifier = Modifier.fillMaxWidth()) {
@@ -117,6 +131,7 @@ fun UserContentPreview() {
             ),
             today = LocalDate.of(2026, 10, 16),
             onLogIn = {},
+            onEditProfile = {},
             onWorkoutClick = {},
             onMeasurementClick = {}
         )
@@ -127,7 +142,7 @@ fun UserContentPreview() {
 @Composable
 fun UserContentNotLoggedInPreview() {
     LiftnotesTheme {
-        UserContent(uiState = UserUiState(pendingChanges = 1), today = LocalDate.of(2026, 10, 16), onLogIn = {}, onWorkoutClick = {}, onMeasurementClick = {})
+        UserContent(uiState = UserUiState(pendingChanges = 1), today = LocalDate.of(2026, 10, 16), onLogIn = {}, onEditProfile = {}, onWorkoutClick = {}, onMeasurementClick = {})
     }
 }
 
@@ -135,6 +150,6 @@ fun UserContentNotLoggedInPreview() {
 @Composable
 fun UserContentLoggedOutPreview() {
     LiftnotesTheme {
-        UserContent(uiState = UserUiState(username = "alice", pendingChanges = 1), today = LocalDate.of(2026, 10, 16), onLogIn = {}, onWorkoutClick = {}, onMeasurementClick = {})
+        UserContent(uiState = UserUiState(username = "alice", pendingChanges = 1), today = LocalDate.of(2026, 10, 16), onLogIn = {}, onEditProfile = {}, onWorkoutClick = {}, onMeasurementClick = {})
     }
 }

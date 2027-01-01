@@ -244,6 +244,9 @@ func TestOpenApi_DescribesTheContractFiles(t *testing.T) {
 		"put_measurement.request.json":      {http.MethodPut, "/measurements/{measurementId}", 0},
 		"get_friends.response.json":         {http.MethodGet, "/friends", http.StatusOK},
 		"post_friend_requests.request.json": {http.MethodPost, "/friend-requests", 0},
+		"user.response.json":                {http.MethodGet, "/users/{userId}", http.StatusOK},
+		"put_user.request.json":             {http.MethodPut, "/users/{userId}", 0},
+		"put_user_password.request.json":    {http.MethodPut, "/users/{userId}/password", 0},
 	}
 
 	paths, err := filepath.Glob(filepath.Join(contractDir, "*.json"))

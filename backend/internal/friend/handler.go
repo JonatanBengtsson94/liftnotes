@@ -35,7 +35,7 @@ type FriendsResponse struct {
 func toUserResponses(users []user.User) []user.UserResponse {
 	responses := make([]user.UserResponse, len(users))
 	for i, u := range users {
-		responses[i] = user.UserResponse{UserId: u.UserId, UserName: u.UserName, FirstName: u.FirstName, LastName: u.LastName}
+		responses[i] = user.ToUserResponse(u)
 	}
 	return responses
 }

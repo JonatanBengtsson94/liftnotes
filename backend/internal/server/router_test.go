@@ -97,6 +97,9 @@ func newUncheckedTestRouter(t *testing.T) http.Handler {
 
 	userRepo := user.NewPostgresUserRepository(testPool)
 
+	userService := user.NewUserService(userRepo)
+	userHandler := user.NewUserHandler(userService)
+
 	friendService := friend.NewFriendService(friendRepo, userRepo)
 	friendHandler := friend.NewFriendHandler(friendService)
 
@@ -111,7 +114,7 @@ func newUncheckedTestRouter(t *testing.T) http.Handler {
 
 	healthHandler := health.NewHealthHandler(testPool)
 
-	return server.NewRouter(exerciseHandler, workoutHandler, templateHandler, friendHandler, measurementHandler, authHandler, authMiddleware, healthHandler)
+	return server.NewRouter(exerciseHandler, workoutHandler, templateHandler, friendHandler, measurementHandler, userHandler, authHandler, authMiddleware, healthHandler)
 }
 
 func TestIntegration_LoginAndAccessProtectedRoute(t *testing.T) {

@@ -19,21 +19,61 @@ func NewPostgresUserRepository(db *pgxpool.Pool) *PostgresUserRepository {
 }
 
 func (r *PostgresUserRepository) GetUserByUsername(ctx context.Context, username string) (User, error) {
-	var user User
 	query := `
-		SELECT user_id, username, password_hash
+		SELECT user_id, username, password_hash, first_name, last_name
 		FROM users
 		WHERE username = $1
 	`
-	err := r.db.QueryRow(ctx, query, username).Scan(&user.UserId, &user.UserName, &user.PasswordHash)
+	return scanUser(r.db.QueryRow(ctx, query, username))
+}
+
+func (r *PostgresUserRepository) GetUserById(ctx context.Context, userId uint32) (User, error) {
+	query := `
+		SELECT user_id, username, password_hash, first_name, last_name
+		FROM users
+		WHERE user_id = $1
+	`
+	return scanUser(r.db.QueryRow(ctx, query, userId))
+}
+
+// UpdateNames changes the user's first and last name, and returns the user.
+func (r *PostgresUserRepository) UpdateNames(ctx context.Context, userId uint32, firstName string, lastName string) (User, error) {
+	query := `
+		UPDATE users
+		SET first_name = $2, last_name = $3, updated_at = CURRENT_TIMESTAMP
+		WHERE user_id = $1
+		RETURNING user_id, username, password_hash, first_name, last_name
+	`
+	return scanUser(r.db.QueryRow(ctx, query, userId, firstName, lastName))
+}
+
+// scanUser returns the user in row, or ErrUserNotFound if there is none.
+func scanUser(row pgx.Row) (User, error) {
+	var user User
+	err := row.Scan(&user.UserId, &user.UserName, &user.PasswordHash, &user.FirstName, &user.LastName)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return user, ErrUserNotFound
+		return User{}, ErrUserNotFound
 	}
 	if err != nil {
-		return user, fmt.Errorf("GetUserByUsername failed: %w", err)
+		return User{}, fmt.Errorf("Scan user failed: %w", err)
 	}
-
 	return user, nil
+}
+
+func (r *PostgresUserRepository) UpdatePasswordHash(ctx context.Context, userId uint32, passwordHash string) error {
+	query := `
+		UPDATE users
+		SET password_hash = $2, updated_at = CURRENT_TIMESTAMP
+		WHERE user_id = $1
+	`
+	tag, err := r.db.Exec(ctx, query, userId, passwordHash)
+	if err != nil {
+		return fmt.Errorf("Update password failed: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrUserNotFound
+	}
+	return nil
 }
 
 func (r *PostgresUserRepository) CreateUser(ctx context.Context, user User) (User, error) {

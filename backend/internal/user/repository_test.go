@@ -46,6 +46,8 @@ func TestUserRepository_GetUser_Success(t *testing.T) {
 		UserId:       1,
 		UserName:     "Test User",
 		PasswordHash: "hashed-password",
+		FirstName:    "Test",
+		LastName:     "User",
 	}
 
 	if got != want {
@@ -85,7 +87,7 @@ func TestUserRepository_CreateUser_Success(t *testing.T) {
 		t.Fatalf("GetUserByUsername returned error: %v", err)
 	}
 
-	want := user.User{UserId: created.UserId, UserName: "New User", PasswordHash: "new-hash"}
+	want := user.User{UserId: created.UserId, UserName: "New User", PasswordHash: "new-hash", FirstName: "New", LastName: "User"}
 	if got != want {
 		t.Errorf("GetUserByUsername() = %+v, want %+v", got, want)
 	}
@@ -103,5 +105,75 @@ func TestUserRepository_CreateUser_UsernameTaken(t *testing.T) {
 	})
 	if !errors.Is(err, user.ErrUsernameTaken) {
 		t.Fatalf("Expected ErrUsernameTaken, got %v", err)
+	}
+}
+
+func createTestUser(t *testing.T, username string) user.User {
+	t.Helper()
+	created, err := user.NewPostgresUserRepository(testPool).CreateUser(t.Context(), user.User{
+		UserName:     username,
+		PasswordHash: "old-hash",
+		FirstName:    "Old",
+		LastName:     "Name",
+	})
+	if err != nil {
+		t.Fatalf("CreateUser returned error: %v", err)
+	}
+	return created
+}
+
+func assertStoredUser(t *testing.T, want user.User) {
+	t.Helper()
+	got, err := user.NewPostgresUserRepository(testPool).GetUserById(t.Context(), want.UserId)
+	if err != nil {
+		t.Fatalf("GetUserById returned error: %v", err)
+	}
+	if got != want {
+		t.Errorf("GetUserById() = %+v, want %+v", got, want)
+	}
+}
+
+func TestUserRepository_UpdateNames(t *testing.T) {
+	repo := user.NewPostgresUserRepository(testPool)
+	changed, other := createTestUser(t, "Renamed User"), createTestUser(t, "Kept User")
+
+	got, err := repo.UpdateNames(t.Context(), changed.UserId, "New", "Names")
+	if err != nil {
+		t.Fatalf("UpdateNames returned error: %v", err)
+	}
+
+	changed.FirstName, changed.LastName = "New", "Names"
+	if got != changed {
+		t.Errorf("UpdateNames() = %+v, want %+v", got, changed)
+	}
+	assertStoredUser(t, changed)
+	assertStoredUser(t, other)
+}
+
+func TestUserRepository_UpdatePasswordHash(t *testing.T) {
+	repo := user.NewPostgresUserRepository(testPool)
+	changed, other := createTestUser(t, "Changed User"), createTestUser(t, "Unchanged User")
+
+	if err := repo.UpdatePasswordHash(t.Context(), changed.UserId, "new-hash"); err != nil {
+		t.Fatalf("UpdatePasswordHash returned error: %v", err)
+	}
+
+	changed.PasswordHash = "new-hash"
+	assertStoredUser(t, changed)
+	assertStoredUser(t, other)
+}
+
+func TestUserRepository_UnknownUserId(t *testing.T) {
+	ctx := t.Context()
+	repo := user.NewPostgresUserRepository(testPool)
+
+	if _, err := repo.GetUserById(ctx, 999); !errors.Is(err, user.ErrUserNotFound) {
+		t.Errorf("GetUserById: expected ErrUserNotFound, got %v", err)
+	}
+	if _, err := repo.UpdateNames(ctx, 999, "New", "Names"); !errors.Is(err, user.ErrUserNotFound) {
+		t.Errorf("UpdateNames: expected ErrUserNotFound, got %v", err)
+	}
+	if err := repo.UpdatePasswordHash(ctx, 999, "new-hash"); !errors.Is(err, user.ErrUserNotFound) {
+		t.Errorf("UpdatePasswordHash: expected ErrUserNotFound, got %v", err)
 	}
 }

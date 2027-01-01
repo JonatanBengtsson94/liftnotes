@@ -6,3 +6,8 @@ type UserResponse struct {
 	FirstName string `json:"first_name"`
 	LastName  string `json:"last_name"`
 }
+
+// ToUserResponse leaves out the password hash.
+func ToUserResponse(u User) UserResponse {
+	return UserResponse{UserId: u.UserId, UserName: u.UserName, FirstName: u.FirstName, LastName: u.LastName}
+}

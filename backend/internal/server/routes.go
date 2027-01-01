@@ -10,6 +10,7 @@ import (
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/httpx"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/measurement"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/template"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/user"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/workout"
 )
 
@@ -19,6 +20,7 @@ func NewRouter(
 	templateHandler *template.TemplateHandler,
 	friendHandler *friend.FriendHandler,
 	measurementHandler *measurement.MeasurementHandler,
+	userHandler *user.UserHandler,
 	authHandler *auth.AuthHandler,
 	authMiddleware *auth.AuthMiddleware,
 	healthHandler *health.HealthHandler,
@@ -42,6 +44,9 @@ func NewRouter(
 	mux.Handle("GET /measurements", authMiddleware.RequireAuth(http.HandlerFunc(measurementHandler.GetMeasurements)))
 	mux.Handle("PUT /measurements/{measurementId}", authMiddleware.RequireAuth(http.HandlerFunc(measurementHandler.PutMeasurement)))
 	mux.Handle("DELETE /measurements/{measurementId}", authMiddleware.RequireAuth(http.HandlerFunc(measurementHandler.DeleteMeasurement)))
+	mux.Handle("GET /users/{userId}", authMiddleware.RequireAuth(http.HandlerFunc(userHandler.GetUser)))
+	mux.Handle("PUT /users/{userId}", authMiddleware.RequireAuth(http.HandlerFunc(userHandler.ModifyUser)))
+	mux.Handle("PUT /users/{userId}/password", authMiddleware.RequireAuth(http.HandlerFunc(authHandler.ChangePassword)))
 	mux.HandleFunc("POST /login", authHandler.Login)
 	return httpx.LoggingMiddleware(mux)
 }

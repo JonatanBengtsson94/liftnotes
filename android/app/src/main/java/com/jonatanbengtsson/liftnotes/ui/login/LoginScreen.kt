@@ -9,13 +9,10 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -27,16 +24,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jonatanbengtsson.liftnotes.R
+import com.jonatanbengtsson.liftnotes.ui.PasswordField
 import com.jonatanbengtsson.liftnotes.ui.theme.LiftnotesTheme
 
 @Composable
@@ -70,7 +64,6 @@ fun LoginContent(
 ) {
     var username by rememberSaveable { mutableStateOf(ownerUsername.orEmpty()) }
     var password by rememberSaveable { mutableStateOf("") }
-    var showPassword by rememberSaveable { mutableStateOf(false) }
     val canSubmit = username.isNotBlank() && password.isNotEmpty() && !isLoading
     val submit = { if (canSubmit) onLogin(username.trim(), password) }
 
@@ -96,27 +89,13 @@ fun LoginContent(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
+        PasswordField(
             value = password,
             onValueChange = { password = it },
-            label = { Text(stringResource(R.string.login_password)) },
-            singleLine = true,
+            label = stringResource(R.string.login_password),
+            modifier = Modifier.fillMaxWidth(),
             enabled = !isLoading,
-            visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-            trailingIcon = {
-                IconToggleButton(checked = showPassword, onCheckedChange = { showPassword = it }, enabled = !isLoading) {
-                    Icon(
-                        painter = painterResource(if (showPassword) R.drawable.ic_visibility_off else R.drawable.ic_visibility),
-                        contentDescription = stringResource(R.string.login_show_password)
-                    )
-                }
-            },
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Password,
-                imeAction = ImeAction.Done
-            ),
-            keyboardActions = KeyboardActions(onDone = { submit() }),
-            modifier = Modifier.fillMaxWidth()
+            onDone = submit
         )
         if (errorMessage != null) {
             Text(

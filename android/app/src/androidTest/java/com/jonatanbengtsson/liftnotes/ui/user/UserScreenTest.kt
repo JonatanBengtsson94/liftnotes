@@ -47,7 +47,7 @@ class UserScreenTest {
         }
         composeRule.setContent {
             LiftnotesTheme {
-                UserScreen(onLogIn = { logInCalls++ }, onWorkoutClick = {}, onMeasurementClick = {}, viewModel = viewModel)
+                UserScreen(onLogIn = { logInCalls++ }, onEditProfile = {}, onWorkoutClick = {}, onMeasurementClick = {}, viewModel = viewModel)
             }
         }
     }

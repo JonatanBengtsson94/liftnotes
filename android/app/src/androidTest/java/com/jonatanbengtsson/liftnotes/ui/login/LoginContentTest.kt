@@ -57,7 +57,7 @@ class LoginContentTest {
 
     private fun usernameField() = composeRule.onNodeWithText(str(R.string.login_username))
     private fun passwordField() = composeRule.onNodeWithText(str(R.string.login_password))
-    private fun showPasswordButton() = composeRule.onNodeWithContentDescription(str(R.string.login_show_password))
+    private fun showPasswordButton() = composeRule.onNodeWithContentDescription(str(R.string.password_show))
     private fun loginButton() =
         composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
 

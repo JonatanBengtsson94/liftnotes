@@ -3,6 +3,7 @@ package user_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/password"
@@ -10,7 +11,27 @@ import (
 )
 
 type mockUserRepository struct {
-	createUserFunc func(ctx context.Context, u user.User) (user.User, error)
+	createUserFunc         func(ctx context.Context, u user.User) (user.User, error)
+	getUserByIdFunc        func(ctx context.Context, userId uint32) (user.User, error)
+	getUserByUsernameFunc  func(ctx context.Context, username string) (user.User, error)
+	updateNamesFunc        func(ctx context.Context, userId uint32, firstName string, lastName string) (user.User, error)
+	updatePasswordHashFunc func(ctx context.Context, userId uint32, passwordHash string) error
+}
+
+func (m *mockUserRepository) GetUserById(ctx context.Context, userId uint32) (user.User, error) {
+	return m.getUserByIdFunc(ctx, userId)
+}
+
+func (m *mockUserRepository) GetUserByUsername(ctx context.Context, username string) (user.User, error) {
+	return m.getUserByUsernameFunc(ctx, username)
+}
+
+func (m *mockUserRepository) UpdateNames(ctx context.Context, userId uint32, firstName string, lastName string) (user.User, error) {
+	return m.updateNamesFunc(ctx, userId, firstName, lastName)
+}
+
+func (m *mockUserRepository) UpdatePasswordHash(ctx context.Context, userId uint32, passwordHash string) error {
+	return m.updatePasswordHashFunc(ctx, userId, passwordHash)
 }
 
 func (m *mockUserRepository) CreateUser(ctx context.Context, u user.User) (user.User, error) {
@@ -113,5 +134,33 @@ func TestUserService_CreateUser_UsernameTaken(t *testing.T) {
 	_, err := service.CreateUser(ctx, "alice", "secret", "Alice", "Anderson")
 	if !errors.Is(err, user.ErrUsernameTaken) {
 		t.Fatalf("expected ErrUsernameTaken, got %v", err)
+	}
+}
+
+func TestUserService_ModifyUser_InvalidNames(t *testing.T) {
+	repo := &mockUserRepository{
+		updateNamesFunc: func(ctx context.Context, userId uint32, firstName string, lastName string) (user.User, error) {
+			t.Fatal("UpdateNames should not be called with invalid names")
+			return user.User{}, nil
+		},
+	}
+	service := user.NewUserService(repo)
+	tooLong := strings.Repeat("ö", user.MaxNameLength+1)
+
+	for _, tc := range []struct {
+		name                string
+		firstName, lastName string
+		want                error
+	}{
+		{"blank first name", " ", "Anderson", user.ErrNameRequired},
+		{"missing last name", "Alice", "", user.ErrNameRequired},
+		{"long first name", tooLong, "Anderson", user.ErrNameTooLong},
+		{"long last name", "Alice", tooLong, user.ErrNameTooLong},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := service.ModifyUser(t.Context(), 1, tc.firstName, tc.lastName); !errors.Is(err, tc.want) {
+				t.Errorf("expected %v, got %v", tc.want, err)
+			}
+		})
 	}
 }

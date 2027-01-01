@@ -32,6 +32,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jonatanbengtsson.liftnotes.R
 import com.jonatanbengtsson.liftnotes.data.Friend
 import com.jonatanbengtsson.liftnotes.ui.ConfirmationDialog
+import com.jonatanbengtsson.liftnotes.ui.FetchStatus
 import com.jonatanbengtsson.liftnotes.ui.theme.LiftnotesTheme
 import com.jonatanbengtsson.liftnotes.ui.user.LoggedDays
 import com.jonatanbengtsson.liftnotes.ui.user.rememberToday

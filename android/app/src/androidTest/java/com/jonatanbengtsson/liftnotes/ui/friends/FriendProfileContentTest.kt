@@ -124,7 +124,7 @@ class FriendProfileContentTest {
         setContent(FriendProfileUiState(errorMessage = R.string.friends_error_network))
 
         composeRule.onNodeWithText(str(R.string.friends_error_network)).assertIsDisplayed()
-        composeRule.onNodeWithText(str(R.string.friend_retry)).performClick()
+        composeRule.onNodeWithText(str(R.string.fetch_retry)).performClick()
 
         assertEquals(1, retries)
     }

@@ -24,6 +24,7 @@ import com.jonatanbengtsson.liftnotes.data.HttpExercisesApi
 import com.jonatanbengtsson.liftnotes.data.HttpFriendsApi
 import com.jonatanbengtsson.liftnotes.data.HttpMeasurementsApi
 import com.jonatanbengtsson.liftnotes.data.HttpTemplatesApi
+import com.jonatanbengtsson.liftnotes.data.HttpUsersApi
 import com.jonatanbengtsson.liftnotes.data.HttpWorkoutsApi
 import com.jonatanbengtsson.liftnotes.data.MeasurementsApi
 import com.jonatanbengtsson.liftnotes.data.MeasurementsRepository
@@ -37,6 +38,7 @@ import com.jonatanbengtsson.liftnotes.data.SessionRepository
 import com.jonatanbengtsson.liftnotes.data.SyncRepository
 import com.jonatanbengtsson.liftnotes.data.TemplatesApi
 import com.jonatanbengtsson.liftnotes.data.TemplatesRepository
+import com.jonatanbengtsson.liftnotes.data.UsersApi
 import com.jonatanbengtsson.liftnotes.data.WorkoutsApi
 import com.jonatanbengtsson.liftnotes.data.WorkoutsRepository
 import com.jonatanbengtsson.liftnotes.data.local.GymDatabase
@@ -68,6 +70,8 @@ class AppContainer(context: Context) {
     private val apiClient = ApiClient(BuildConfig.BASE_URL, sessionRepository)
 
     val authApi: AuthApi = HttpAuthApi(apiClient)
+
+    val usersApi: UsersApi = HttpUsersApi(apiClient)
 
     private val templatesApi: TemplatesApi = HttpTemplatesApi(apiClient)
 

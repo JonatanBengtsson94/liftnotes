@@ -113,7 +113,7 @@ class FriendsContentTest {
         setContent(FriendsUiState(isLoggedIn = true, errorMessage = R.string.friends_error_network))
 
         composeRule.onNodeWithText(str(R.string.friends_error_network)).assertIsDisplayed()
-        composeRule.onNodeWithText(str(R.string.friend_retry)).performClick()
+        composeRule.onNodeWithText(str(R.string.fetch_retry)).performClick()
         assertEquals(listOf("retry"), clicks)
         composeRule.onNodeWithText(str(R.string.friends_empty)).assertDoesNotExist()
     }

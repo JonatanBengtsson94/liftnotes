@@ -47,6 +47,10 @@ class ApiClient(private val baseUrl: String, private val sessionRepository: Sess
     suspend fun <T> getOwn(path: (userId: Int) -> String, parse: (JSONObject) -> T): ApiResult<T> =
         sendWithSession("GET", path, body = null, parse)
 
+    /** Puts [body] at [path], which is given the logged-in user's id, as [send] does. */
+    suspend fun <T> putOwn(path: (userId: Int) -> String, body: JSONObject, parse: (JSONObject) -> T): ApiResult<T> =
+        sendWithSession("PUT", path, body, parse)
+
     private suspend fun <T> sendWithSession(
         method: String,
         path: (userId: Int) -> String,

@@ -22,6 +22,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jonatanbengtsson.liftnotes.R
 import com.jonatanbengtsson.liftnotes.data.Friend
 import com.jonatanbengtsson.liftnotes.data.Friends
+import com.jonatanbengtsson.liftnotes.ui.FetchStatus
 import com.jonatanbengtsson.liftnotes.ui.SecondaryText
 import com.jonatanbengtsson.liftnotes.ui.theme.LiftnotesTheme
 

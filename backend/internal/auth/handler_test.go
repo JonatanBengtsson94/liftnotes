@@ -13,11 +13,18 @@ import (
 	"uuid"
 
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/auth"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/identity"
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/password"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/testutil"
 )
 
 type mockAuthService struct {
-	loginFunc func(ctx context.Context, username, password string) (auth.Session, error)
+	loginFunc          func(ctx context.Context, username, password string) (auth.Session, error)
+	changePasswordFunc func(ctx context.Context, userId uint32, sessionId uuid.UUID, currentPassword, newPassword string) error
+}
+
+func (m *mockAuthService) ChangePassword(ctx context.Context, userId uint32, sessionId uuid.UUID, currentPassword, newPassword string) error {
+	return m.changePasswordFunc(ctx, userId, sessionId, currentPassword, newPassword)
 }
 
 func (m *mockAuthService) Login(ctx context.Context, username, password string) (auth.Session, error) {
@@ -145,5 +152,69 @@ func TestAuthHandler_Login_MalformedBody(t *testing.T) {
 
 	if rec.Result().StatusCode != http.StatusBadRequest {
 		t.Fatalf("expected status 400, got %d", rec.Result().StatusCode)
+	}
+}
+
+// newChangePasswordRequest is a request from user 1, in the session sessionId, to change their own password.
+func newChangePasswordRequest(sessionId uuid.UUID, body []byte) *http.Request {
+	req := httptest.NewRequest(http.MethodPut, "/users/1/password", bytes.NewReader(body))
+	req.SetPathValue("userId", "1")
+	req.Header.Set("Authorization", "Bearer "+sessionId.String())
+	return req.WithContext(identity.ContextWithUserId(req.Context(), 1))
+}
+
+func TestAuthContract_ChangePassword(t *testing.T) {
+	wantSessionId := uuid.New()
+	var called bool
+	service := &mockAuthService{
+		changePasswordFunc: func(ctx context.Context, userId uint32, sessionId uuid.UUID, currentPassword, newPassword string) error {
+			called = true
+			if userId != 1 || sessionId != wantSessionId {
+				t.Errorf("expected user 1 in session %v, got user %d in session %v", wantSessionId, userId, sessionId)
+			}
+			if currentPassword != "secret" || newPassword != "new-secret" {
+				t.Errorf("expected passwords (secret, new-secret), got (%s, %s)", currentPassword, newPassword)
+			}
+			return nil
+		},
+	}
+
+	rec := httptest.NewRecorder()
+	body := testutil.ContractFile(t, "put_user_password.request.json")
+	auth.NewAuthHandler(service).ChangePassword(rec, newChangePasswordRequest(wantSessionId, body))
+
+	if !called {
+		t.Error("expected ChangePassword to be called")
+	}
+	if rec.Code != http.StatusNoContent {
+		t.Errorf("expected status 204, got %d", rec.Code)
+	}
+}
+
+func TestAuthHandler_ChangePassword_ServiceErrors(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		err  error
+		want int
+	}{
+		{"wrong password", auth.ErrWrongPassword, http.StatusForbidden},
+		{"empty new password", password.ErrPasswordRequired, http.StatusBadRequest},
+		{"long new password", password.ErrPasswordTooLong, http.StatusBadRequest},
+		{"other error", errors.New("db exploded"), http.StatusInternalServerError},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			service := &mockAuthService{
+				changePasswordFunc: func(ctx context.Context, userId uint32, sessionId uuid.UUID, currentPassword, newPassword string) error {
+					return tt.err
+				},
+			}
+
+			rec := httptest.NewRecorder()
+			auth.NewAuthHandler(service).ChangePassword(rec, newChangePasswordRequest(uuid.New(), []byte(`{}`)))
+
+			if rec.Code != tt.want {
+				t.Errorf("expected status %d, got %d", tt.want, rec.Code)
+			}
+		})
 	}
 }

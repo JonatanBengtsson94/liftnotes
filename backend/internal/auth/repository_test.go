@@ -87,6 +87,22 @@ func TestInMemorySessionRepository_CreateSession_RemovesExpiredSessions(t *testi
 	}
 }
 
+func TestInMemorySessionRepository_EndOtherSessions(t *testing.T) {
+	repo, _ := newRepoWithClock(time.Hour)
+	kept, ended, otherUsers := repo.CreateSession(1), repo.CreateSession(1), repo.CreateSession(2)
+
+	repo.EndOtherSessions(1, kept.SessionId)
+
+	if _, err := repo.RenewSession(ended.SessionId); !errors.Is(err, auth.ErrSessionNotFound) {
+		t.Errorf("Expected the user's other session to have ended, got %v", err)
+	}
+	for _, session := range []auth.Session{kept, otherUsers} {
+		if _, err := repo.RenewSession(session.SessionId); err != nil {
+			t.Errorf("Expected the session of user %d to be kept, got %v", session.UserId, err)
+		}
+	}
+}
+
 func TestInMemorySessionRepository_RenewSession_NotFound(t *testing.T) {
 	repo := auth.NewInMemorySessionRepository(time.Hour)
 

@@ -31,6 +31,7 @@ import com.jonatanbengtsson.liftnotes.data.Measurement
 import com.jonatanbengtsson.liftnotes.data.MeasurementType
 import com.jonatanbengtsson.liftnotes.data.WorkoutExercise
 import com.jonatanbengtsson.liftnotes.data.WorkoutSet
+import com.jonatanbengtsson.liftnotes.ui.FetchStatus
 import com.jonatanbengtsson.liftnotes.ui.SecondaryText
 import com.jonatanbengtsson.liftnotes.ui.history.WorkoutRow
 import com.jonatanbengtsson.liftnotes.ui.measurements.MeasurementRow

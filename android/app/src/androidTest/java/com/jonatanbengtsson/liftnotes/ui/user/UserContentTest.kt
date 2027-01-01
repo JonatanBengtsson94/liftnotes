@@ -37,6 +37,7 @@ class UserContentTest {
     val composeRule = createComposeRule()
 
     private var logInClicks = 0
+    private var editProfileClicks = 0
     private val openedWorkouts = mutableListOf<Uuid>()
     private val openedMeasurements = mutableListOf<Uuid>()
 
@@ -47,6 +48,7 @@ class UserContentTest {
                     uiState = uiState,
                     today = LocalDate.of(2026, 10, 16),
                     onLogIn = { logInClicks++ },
+                    onEditProfile = { editProfileClicks++ },
                     onWorkoutClick = { openedWorkouts += it },
                     onMeasurementClick = { openedMeasurements += it }
                 )
@@ -115,6 +117,22 @@ class UserContentTest {
         setContent(UserUiState(username = "alice", isLoggedIn = true))
 
         composeRule.onNodeWithText(str(R.string.user_log_in_to_sync)).assertDoesNotExist()
+    }
+
+    @Test
+    fun theProfileCanBeEditedWhileLoggedIn() {
+        setContent(UserUiState(username = "alice", isLoggedIn = true))
+
+        composeRule.onNodeWithContentDescription(str(R.string.user_edit_profile)).performClick()
+
+        assertEquals(1, editProfileClicks)
+    }
+
+    @Test
+    fun theProfileCantBeEditedWhileLoggedOut() {
+        setContent(UserUiState(username = "alice"))
+
+        composeRule.onNodeWithContentDescription(str(R.string.user_edit_profile)).assertDoesNotExist()
     }
 
     @Test

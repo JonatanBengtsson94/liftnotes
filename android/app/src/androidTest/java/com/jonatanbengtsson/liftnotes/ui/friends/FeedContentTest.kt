@@ -139,7 +139,7 @@ class FeedContentTest {
         composeRule.onNodeWithText(str(R.string.friends_error_network)).assertIsDisplayed()
         composeRule.runOnIdle { calls.clear() }
 
-        composeRule.onNodeWithText(str(R.string.friend_retry)).performClick()
+        composeRule.onNodeWithText(str(R.string.fetch_retry)).performClick()
 
         assertEquals(listOf("more"), calls)
     }
@@ -195,7 +195,7 @@ class FeedContentTest {
         composeRule.onNodeWithText(str(R.string.friends_error_network)).assertIsDisplayed()
         composeRule.onNodeWithText("Carol Clark").assertIsDisplayed()
 
-        composeRule.onNodeWithText(str(R.string.friend_retry)).performClick()
+        composeRule.onNodeWithText(str(R.string.fetch_retry)).performClick()
 
         assertEquals(listOf("refresh"), calls)
     }

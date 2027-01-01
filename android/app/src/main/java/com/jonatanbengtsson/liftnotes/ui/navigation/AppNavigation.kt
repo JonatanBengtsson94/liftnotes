@@ -39,6 +39,7 @@ import com.jonatanbengtsson.liftnotes.ui.measurements.EditMeasurementScreen
 import com.jonatanbengtsson.liftnotes.ui.measurements.EditMeasurementViewModel
 import com.jonatanbengtsson.liftnotes.ui.measurements.MeasurementsScreen
 import com.jonatanbengtsson.liftnotes.ui.start.WorkoutsScreen
+import com.jonatanbengtsson.liftnotes.ui.user.EditProfileScreen
 import com.jonatanbengtsson.liftnotes.ui.user.UserScreen
 import com.jonatanbengtsson.liftnotes.ui.workout.EditWorkoutScreen
 import com.jonatanbengtsson.liftnotes.ui.workout.WorkoutScreen
@@ -88,6 +89,10 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data object User : Screen
+
+    /** Editing the user's name and password, opened from [User]. */
+    @Serializable
+    data object EditProfile : Screen
 
     /** The workouts of [friend], opened from [Friends]. */
     @Serializable
@@ -217,9 +222,13 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                 entry<Screen.User> {
                     UserScreen(
                         onLogIn = { backStack.navigateTo(Screen.Login) },
+                        onEditProfile = { backStack.navigateTo(Screen.EditProfile) },
                         onWorkoutClick = { backStack.navigateTo(Screen.WorkoutDetails(it)) },
                         onMeasurementClick = { backStack.navigateTo(Screen.EditMeasurement(it)) }
                     )
+                }
+                entry<Screen.EditProfile> {
+                    EditProfileScreen(onClose = { backStack.close(Screen.EditProfile) })
                 }
                 entry<Screen.Friends> {
                     FriendsScreen(
