@@ -1,6 +1,8 @@
 package auth_test
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -14,7 +16,7 @@ type mockSessionValidator struct {
 	validateSessionFunc func(sessionId uuid.UUID) (uint32, error)
 }
 
-func (m *mockSessionValidator) ValidateSession(sessionId uuid.UUID) (uint32, error) {
+func (m *mockSessionValidator) ValidateSession(ctx context.Context, sessionId uuid.UUID) (uint32, error) {
 	return m.validateSessionFunc(sessionId)
 }
 
@@ -136,5 +138,25 @@ func TestAuthMiddleware_RequireAuth_SessionNotFound(t *testing.T) {
 	}
 	if rec.Result().StatusCode != http.StatusUnauthorized {
 		t.Errorf("expected status 401, got %d", rec.Result().StatusCode)
+	}
+}
+
+func TestAuthMiddleware_RequireAuth_FailedLookupIsNotUnauthorized(t *testing.T) {
+	validator := &mockSessionValidator{
+		validateSessionFunc: func(sessionId uuid.UUID) (uint32, error) {
+			return 0, errors.New("db exploded")
+		},
+	}
+	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Error("expected next handler not to be called")
+	})
+	req := httptest.NewRequest(http.MethodGet, "/exercises", nil)
+	req.Header.Set("Authorization", "Bearer "+uuid.New().String())
+	rec := httptest.NewRecorder()
+
+	auth.NewAuthMiddleware(validator).RequireAuth(next).ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("expected status 500, got %d", rec.Code)
 	}
 }

@@ -24,13 +24,12 @@ var dummyPasswordHash = sync.OnceValue(func() string {
 type UserRepository interface {
 	GetUserByUsername(context.Context, string) (user.User, error)
 	GetUserById(ctx context.Context, userId uint32) (user.User, error)
-	UpdatePasswordHash(ctx context.Context, userId uint32, passwordHash string) error
+	UpdatePasswordHash(ctx context.Context, userId uint32, passwordHash string, keptSessionIdHash []byte) error
 }
 
 type SessionRepository interface {
-	RenewSession(uuid.UUID) (Session, error)
-	CreateSession(uint32) Session
-	EndOtherSessions(userId uint32, keptSessionId uuid.UUID)
+	RenewSession(ctx context.Context, sessionId uuid.UUID) (Session, error)
+	CreateSession(ctx context.Context, userId uint32) (Session, error)
 }
 
 type AuthServiceImpl struct {
@@ -56,9 +55,7 @@ func (s *AuthServiceImpl) Login(ctx context.Context, username string, plainPassw
 		return Session{}, ErrInvalidCredentials
 	}
 
-	session := s.sessionRepo.CreateSession(u.UserId)
-
-	return session, nil
+	return s.sessionRepo.CreateSession(ctx, u.UserId)
 }
 
 // ChangePassword replaces the user's password, if currentPassword is the one
@@ -76,19 +73,14 @@ func (s *AuthServiceImpl) ChangePassword(ctx context.Context, userId uint32, ses
 	if err != nil {
 		return err
 	}
-	if err := s.userRepo.UpdatePasswordHash(ctx, userId, hash); err != nil {
-		return err
-	}
 
-	s.sessionRepo.EndOtherSessions(userId, sessionId)
-
-	return nil
+	return s.userRepo.UpdatePasswordHash(ctx, userId, hash, hashSessionId(sessionId))
 }
 
 // ValidateSession returns the user the session belongs to and keeps the
 // session from expiring for another session duration.
-func (s *AuthServiceImpl) ValidateSession(sessionId uuid.UUID) (uint32, error) {
-	session, err := s.sessionRepo.RenewSession(sessionId)
+func (s *AuthServiceImpl) ValidateSession(ctx context.Context, sessionId uuid.UUID) (uint32, error) {
+	session, err := s.sessionRepo.RenewSession(ctx, sessionId)
 	if err != nil {
 		return 0, err
 	}

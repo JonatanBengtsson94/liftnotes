@@ -1,73 +1,80 @@
 package auth
 
 import (
-	"maps"
-	"sync"
+	"context"
+	"crypto/sha256"
+	"errors"
+	"fmt"
 	"time"
 	"uuid"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// InMemorySessionRepository keeps the sessions in memory, so a restart of the
-// backend ends them all. A session expires once it has gone unused for the
-// session duration.
-type InMemorySessionRepository struct {
-	mu              sync.Mutex
-	sessions        map[uuid.UUID]Session
+// PostgresSessionRepository keeps the sessions in the database. A session
+// expires once it has gone unused for the session duration.
+type PostgresSessionRepository struct {
+	db              *pgxpool.Pool
 	sessionDuration time.Duration
 	now             func() time.Time
 }
 
-func NewInMemorySessionRepository(sessionDuration time.Duration) *InMemorySessionRepository {
-	return &InMemorySessionRepository{
-		sessions:        make(map[uuid.UUID]Session),
+func NewPostgresSessionRepository(db *pgxpool.Pool, sessionDuration time.Duration) *PostgresSessionRepository {
+	return &PostgresSessionRepository{
+		db:              db,
 		sessionDuration: sessionDuration,
 		now:             time.Now,
 	}
 }
 
 // RenewSession returns the session and moves its expiry a full session
-// duration ahead.
-func (r *InMemorySessionRepository) RenewSession(sessionId uuid.UUID) (Session, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+// duration ahead. If it has expired, or there is none, it is
+// ErrSessionNotFound.
+func (r *PostgresSessionRepository) RenewSession(ctx context.Context, sessionId uuid.UUID) (Session, error) {
+	now := r.now()
+	session := Session{SessionId: sessionId, ExpiresAt: now.Add(r.sessionDuration)}
 
-	session, ok := r.sessions[sessionId]
-	if !ok || r.now().After(session.ExpiresAt) {
+	query := `
+		UPDATE sessions
+		SET expires_at = $2
+		WHERE session_id_hash = $1 AND expires_at >= $3
+		RETURNING user_id
+	`
+	err := r.db.QueryRow(ctx, query, hashSessionId(sessionId), session.ExpiresAt, now).Scan(&session.UserId)
+	if errors.Is(err, pgx.ErrNoRows) {
 		return Session{}, ErrSessionNotFound
 	}
-
-	session.ExpiresAt = r.now().Add(r.sessionDuration)
-	r.sessions[sessionId] = session
+	if err != nil {
+		return Session{}, fmt.Errorf("Renew session failed: %w", err)
+	}
 
 	return session, nil
 }
 
 // CreateSession starts a session for the user and removes the expired ones.
-func (r *InMemorySessionRepository) CreateSession(userID uint32) Session {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
+func (r *PostgresSessionRepository) CreateSession(ctx context.Context, userId uint32) (Session, error) {
 	now := r.now()
-	maps.DeleteFunc(r.sessions, func(_ uuid.UUID, s Session) bool { return now.After(s.ExpiresAt) })
+	if _, err := r.db.Exec(ctx, `DELETE FROM sessions WHERE expires_at < $1`, now); err != nil {
+		return Session{}, fmt.Errorf("Delete expired sessions failed: %w", err)
+	}
 
 	session := Session{
-		UserId:    userID,
+		UserId:    userId,
 		SessionId: uuid.New(),
 		ExpiresAt: now.Add(r.sessionDuration),
 	}
+	query := `INSERT INTO sessions (session_id_hash, user_id, expires_at) VALUES ($1, $2, $3)`
+	if _, err := r.db.Exec(ctx, query, hashSessionId(session.SessionId), session.UserId, session.ExpiresAt); err != nil {
+		return Session{}, fmt.Errorf("Create session failed: %w", err)
+	}
 
-	r.sessions[session.SessionId] = session
-
-	return session
+	return session, nil
 }
 
-// EndOtherSessions ends the user's sessions, except the one with the id
-// keptSessionId.
-func (r *InMemorySessionRepository) EndOtherSessions(userId uint32, keptSessionId uuid.UUID) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
-	maps.DeleteFunc(r.sessions, func(sessionId uuid.UUID, s Session) bool {
-		return s.UserId == userId && sessionId != keptSessionId
-	})
+// hashSessionId returns what a session id is stored as. Session ids are
+// random, so unlike passwords they don't need a slow hash.
+func hashSessionId(sessionId uuid.UUID) []byte {
+	hash := sha256.Sum256(sessionId[:])
+	return hash[:]
 }

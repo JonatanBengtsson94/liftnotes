@@ -30,7 +30,7 @@ const usage = `Usage: lna <command> [flags]
 Commands:
   createuser   add a user
   setname      change a user's first name, last name or both
-  setpassword  give a user a new password, when they have forgotten theirs
+  setpassword  give a user a new password and log out their devices
 
 "lna <command> -h" lists the command's flags.
 `
@@ -175,9 +175,8 @@ func parseSetName(args []string, stderr io.Writer) (command, error) {
 	}, nil
 }
 
-// parseSetPassword returns the command that replaces a user's password. The
-// user's sessions are in the running backend's memory, out of reach from here,
-// so devices that are logged in stay so until the backend restarts.
+// parseSetPassword returns the command that replaces a user's password and
+// logs out their devices.
 func parseSetPassword(args []string, stderr io.Writer) (command, error) {
 	flags := newFlagSet("setpassword", stderr)
 	username := flags.String("username", "", "username of the user to set the password of (required)")
@@ -200,7 +199,7 @@ func parseSetPassword(args []string, stderr io.Writer) (command, error) {
 			return err
 		}
 
-		fmt.Fprintf(stdout, "Set the password of user %q\n", *username)
+		fmt.Fprintf(stdout, "Set the password of user %q and logged out their devices\n", *username)
 		return nil
 	}, nil
 }

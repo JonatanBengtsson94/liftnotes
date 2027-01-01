@@ -7,18 +7,20 @@
 - Saving a workout under the name of a template it wasn't started from asks first, as the template gets the workout's exercises.
 - A switch to make a workout or measurement private, which hides it from your friends. You can set it when logging and change it by editing. Private ones have a lock, and everything is shared unless you choose otherwise.
 - Edit your profile from the user screen: change your first and last name, or your password. Changing the password logs out your other devices. Needs a connection.
-- `lna setpassword` sets a new password for a user who has forgotten theirs, and `lna setname` changes a user's first or last name.
+- `lna setpassword` sets a new password for a user who has forgotten theirs and logs out their devices, and `lna setname` changes a user's first or last name.
 - API: workouts and measurements have `is_private`. Friends' private ones are left out of `GET /workouts` and `GET /measurements`, and get 404 Not Found from `GET /workouts/{workoutId}`.
 - API: `GET /users/{userId}`, `PUT /users/{userId}` and `PUT /users/{userId}/password`, for your own user only.
 
 ### Changed
 - The button to add a friend is below your friends, and as wide as the one to add an exercise.
 - Removing an exercise while logging a workout only asks first if you have completed any of its sets.
+- Restarting the backend no longer logs everyone out, as sessions are kept in the database. Only a hash of each session id is stored.
 - `createuser` is now `lna createuser`, in the new admin tool `lna`. The file attached to each release is called `liftnotes-admin` instead of `liftnotes-createuser`.
 - API: `PUT /workouts/{workoutId}` and `PUT /measurements/{measurementId}` need `is_private`. Without it they get 400 Bad Request.
 
 ### Upgrading
 1. Update the backend before the app, as the old backend shows what you make private to your friends. Then update the app right after. Until then an older version can't send workouts and measurements, and says that syncing went wrong. They stay on the device and are sent once it's updated.
+2. Everyone has to log in again after this update. Later restarts of the backend keep them logged in.
 
 ## 0.6.0 - 2026-12-28
 

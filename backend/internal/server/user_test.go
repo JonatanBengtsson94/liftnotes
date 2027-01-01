@@ -142,6 +142,14 @@ func TestIntegration_ChangePassword_Errors(t *testing.T) {
 	assertStatus(t, send(router, http.MethodGet, otherDevice, davePath), http.StatusOK)
 }
 
+func TestIntegration_SessionOutlivesTheServer(t *testing.T) {
+	token := mustLogin(t, newTestRouter(t), "alice", "secret")
+
+	restarted := newTestRouter(t)
+
+	assertStatus(t, send(restarted, http.MethodGet, token, "/users/1"), http.StatusOK)
+}
+
 func TestIntegration_Users_OnlyYourself(t *testing.T) {
 	router := newTestRouter(t)
 	alice := mustLogin(t, router, "alice", "secret")

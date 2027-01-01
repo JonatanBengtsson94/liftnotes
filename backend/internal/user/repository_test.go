@@ -151,16 +151,53 @@ func TestUserRepository_UpdateNames(t *testing.T) {
 }
 
 func TestUserRepository_UpdatePasswordHash(t *testing.T) {
-	repo := user.NewPostgresUserRepository(testPool)
-	changed, other := createTestUser(t, "Changed User"), createTestUser(t, "Unchanged User")
+	for _, tc := range []struct {
+		name         string
+		kept         []byte
+		wantSessions string
+	}{
+		{"keeping a session", []byte("phone"), "other user's, phone"},
+		{"keeping no session", nil, "other user's"},
+		{"keeping a session that has ended", []byte("ended"), "other user's"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := user.NewPostgresUserRepository(testPool)
+			changed, other := createTestUser(t, "Changed "+tc.name), createTestUser(t, "Unchanged "+tc.name)
+			createSession(t, changed, "phone")
+			createSession(t, changed, "tablet")
+			createSession(t, other, "other user's")
 
-	if err := repo.UpdatePasswordHash(t.Context(), changed.UserId, "new-hash"); err != nil {
-		t.Fatalf("UpdatePasswordHash returned error: %v", err)
+			if err := repo.UpdatePasswordHash(t.Context(), changed.UserId, "new-hash", tc.kept); err != nil {
+				t.Fatalf("UpdatePasswordHash returned error: %v", err)
+			}
+
+			changed.PasswordHash = "new-hash"
+			assertStoredUser(t, changed)
+			assertStoredUser(t, other)
+			var sessions string
+			query := `SELECT string_agg(convert_from(session_id_hash, 'UTF8'), ', ' ORDER BY session_id_hash) FROM sessions`
+			if err := testPool.QueryRow(t.Context(), query).Scan(&sessions); err != nil {
+				t.Fatalf("failed to read sessions: %v", err)
+			}
+			if sessions != tc.wantSessions {
+				t.Errorf("sessions left = %q, want %q", sessions, tc.wantSessions)
+			}
+		})
 	}
+}
 
-	changed.PasswordHash = "new-hash"
-	assertStoredUser(t, changed)
-	assertStoredUser(t, other)
+// createSession stores a session of u for the rest of the test. It's stored as name instead of a hash.
+func createSession(t *testing.T, u user.User, name string) {
+	t.Helper()
+	query := `INSERT INTO sessions (session_id_hash, user_id, expires_at) VALUES ($1, $2, CURRENT_TIMESTAMP + INTERVAL '1 hour')`
+	if _, err := testPool.Exec(t.Context(), query, []byte(name), u.UserId); err != nil {
+		t.Fatalf("failed to create session: %v", err)
+	}
+	t.Cleanup(func() {
+		if _, err := testPool.Exec(context.Background(), `DELETE FROM sessions WHERE session_id_hash = $1`, []byte(name)); err != nil {
+			t.Errorf("failed to delete session: %v", err)
+		}
+	})
 }
 
 func TestUserRepository_UnknownUserId(t *testing.T) {
@@ -173,7 +210,7 @@ func TestUserRepository_UnknownUserId(t *testing.T) {
 	if _, err := repo.UpdateNames(ctx, 999, "New", "Names"); !errors.Is(err, user.ErrUserNotFound) {
 		t.Errorf("UpdateNames: expected ErrUserNotFound, got %v", err)
 	}
-	if err := repo.UpdatePasswordHash(ctx, 999, "new-hash"); !errors.Is(err, user.ErrUserNotFound) {
+	if err := repo.UpdatePasswordHash(ctx, 999, "new-hash", nil); !errors.Is(err, user.ErrUserNotFound) {
 		t.Errorf("UpdatePasswordHash: expected ErrUserNotFound, got %v", err)
 	}
 }

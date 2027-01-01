@@ -107,7 +107,7 @@ func newUncheckedTestRouter(t *testing.T) http.Handler {
 	measurementService := measurement.NewMeasurementService(measurementRepo, friendRepo)
 	measurementHandler := measurement.NewMeasurementHandler(measurementService)
 
-	sessionRepo := auth.NewInMemorySessionRepository(time.Hour)
+	sessionRepo := auth.NewPostgresSessionRepository(testPool, time.Hour)
 	authService := auth.NewAuthService(userRepo, sessionRepo)
 	authHandler := auth.NewAuthHandler(authService)
 	authMiddleware := auth.NewAuthMiddleware(authService)

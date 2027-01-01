@@ -61,7 +61,7 @@ Create `docker/.env`:
     DB_NAME=gym
     SESSION_DURATION=2160h
 
-`SESSION_DURATION` is how long a session may go unused before it expires; each request renews it. Sessions are kept in memory, so restarting the backend logs everyone out.
+`SESSION_DURATION` is how long a session may go unused before it expires; each request renews it.
 
 The backend listens on `:8080`, every interface, unless `LISTEN_ADDR` says otherwise. Running the binary directly on a server, set `LISTEN_ADDR=127.0.0.1:8080` so only a reverse proxy on the same machine can reach it. In Docker the default is fine, as the compose files decide which host addresses the port is published on.
 
@@ -103,11 +103,9 @@ Users change their own name and password in the app. `lna setname` changes a use
 
     docker compose exec backend lna setname -username alice -last-name Andersson
 
-`lna setpassword` sets a new password for a user who has forgotten theirs. It's read in the same way as for `createuser`:
+`lna setpassword` sets a new password for a user who has forgotten theirs, and logs out their devices. It's read in the same way as for `createuser`:
 
     docker compose exec backend lna setpassword -username alice
-
-Devices that are logged in as the user stay so until the backend restarts.
 
 #### Database migrations
 The backend runs the migrations in `backend/migrations` that the database hasn't had yet each time it starts, with [golang-migrate](https://github.com/golang-migrate/migrate), which keeps the version in the `schema_migrations` table. If one fails, the backend logs why and doesn't start.

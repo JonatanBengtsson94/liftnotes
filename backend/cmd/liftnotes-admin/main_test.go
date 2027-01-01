@@ -9,7 +9,9 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/auth"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/password"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/testutil"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/user"
@@ -188,11 +190,19 @@ func TestSetName(t *testing.T) {
 	}
 }
 
-func TestSetPassword_ReplacesThePassword(t *testing.T) {
+func TestSetPassword_ReplacesThePasswordAndEndsTheSessions(t *testing.T) {
+	sessions := auth.NewPostgresSessionRepository(testPool, time.Hour)
+	authService := auth.NewAuthService(user.NewPostgresUserRepository(testPool), sessions)
+	loggedIn := map[string]auth.Session{}
 	for _, username := range []string{"alice", "bob"} {
 		if _, err := runCommand(t, staticPassword("forgotten"), "createuser", "-username", username, "-first-name", "First", "-last-name", "Last"); err != nil {
 			t.Fatalf("createuser returned error: %v", err)
 		}
+		session, err := authService.Login(t.Context(), username, "forgotten")
+		if err != nil {
+			t.Fatalf("Login returned error: %v", err)
+		}
+		loggedIn[username] = session
 	}
 
 	stdout, err := runCommand(t, staticPassword("secret"), "setpassword", "-username", "alice")
@@ -200,7 +210,7 @@ func TestSetPassword_ReplacesThePassword(t *testing.T) {
 		t.Fatalf("setpassword returned error: %v", err)
 	}
 
-	if want := "Set the password of user \"alice\"\n"; stdout != want {
+	if want := "Set the password of user \"alice\" and logged out their devices\n"; stdout != want {
 		t.Errorf("stdout = %q, want %q", stdout, want)
 	}
 	if hash := storedHash(t, "alice"); !password.Matches(hash, "secret") || password.Matches(hash, "forgotten") {
@@ -208,6 +218,12 @@ func TestSetPassword_ReplacesThePassword(t *testing.T) {
 	}
 	if !password.Matches(storedHash(t, "bob"), "forgotten") {
 		t.Error("expected another user's password to be left as it was")
+	}
+	if _, err := sessions.RenewSession(t.Context(), loggedIn["alice"].SessionId); !errors.Is(err, auth.ErrSessionNotFound) {
+		t.Errorf("expected the user's session to have ended, got %v", err)
+	}
+	if _, err := sessions.RenewSession(t.Context(), loggedIn["bob"].SessionId); err != nil {
+		t.Errorf("expected another user's session to be kept, got %v", err)
 	}
 }
 

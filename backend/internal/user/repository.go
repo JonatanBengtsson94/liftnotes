@@ -60,13 +60,20 @@ func scanUser(row pgx.Row) (User, error) {
 	return user, nil
 }
 
-func (r *PostgresUserRepository) UpdatePasswordHash(ctx context.Context, userId uint32, passwordHash string) error {
+// UpdatePasswordHash replaces the user's password and ends their sessions,
+// except the one whose id has the hash keptSessionIdHash. All of them end if
+// it's nil.
+func (r *PostgresUserRepository) UpdatePasswordHash(ctx context.Context, userId uint32, passwordHash string, keptSessionIdHash []byte) error {
 	query := `
+		WITH ended_sessions AS (
+			DELETE FROM sessions
+			WHERE user_id = $1 AND session_id_hash IS DISTINCT FROM $3
+		)
 		UPDATE users
 		SET password_hash = $2, updated_at = CURRENT_TIMESTAMP
 		WHERE user_id = $1
 	`
-	tag, err := r.db.Exec(ctx, query, userId, passwordHash)
+	tag, err := r.db.Exec(ctx, query, userId, passwordHash, keptSessionIdHash)
 	if err != nil {
 		return fmt.Errorf("Update password failed: %w", err)
 	}

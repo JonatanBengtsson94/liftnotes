@@ -1,6 +1,7 @@
 package auth_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"strings"
@@ -24,15 +25,15 @@ func mustHash(t *testing.T, plain string) string {
 type mockUserRepository struct {
 	getUserFunc            func(ctx context.Context, username string) (user.User, error)
 	getUserByIdFunc        func(ctx context.Context, userId uint32) (user.User, error)
-	updatePasswordHashFunc func(ctx context.Context, userId uint32, passwordHash string) error
+	updatePasswordHashFunc func(ctx context.Context, userId uint32, passwordHash string, keptSessionIdHash []byte) error
 }
 
 func (m *mockUserRepository) GetUserById(ctx context.Context, userId uint32) (user.User, error) {
 	return m.getUserByIdFunc(ctx, userId)
 }
 
-func (m *mockUserRepository) UpdatePasswordHash(ctx context.Context, userId uint32, passwordHash string) error {
-	return m.updatePasswordHashFunc(ctx, userId, passwordHash)
+func (m *mockUserRepository) UpdatePasswordHash(ctx context.Context, userId uint32, passwordHash string, keptSessionIdHash []byte) error {
+	return m.updatePasswordHashFunc(ctx, userId, passwordHash, keptSessionIdHash)
 }
 
 func (m *mockUserRepository) GetUserByUsername(ctx context.Context, username string) (user.User, error) {
@@ -40,20 +41,15 @@ func (m *mockUserRepository) GetUserByUsername(ctx context.Context, username str
 }
 
 type mockSessionRepository struct {
-	renewSessionFunc     func(sessionId uuid.UUID) (auth.Session, error)
-	createSessionFunc    func(userId uint32) auth.Session
-	endOtherSessionsFunc func(userId uint32, keptSessionId uuid.UUID)
+	renewSessionFunc  func(sessionId uuid.UUID) (auth.Session, error)
+	createSessionFunc func(userId uint32) (auth.Session, error)
 }
 
-func (m *mockSessionRepository) EndOtherSessions(userId uint32, keptSessionId uuid.UUID) {
-	m.endOtherSessionsFunc(userId, keptSessionId)
-}
-
-func (m *mockSessionRepository) RenewSession(sessionId uuid.UUID) (auth.Session, error) {
+func (m *mockSessionRepository) RenewSession(ctx context.Context, sessionId uuid.UUID) (auth.Session, error) {
 	return m.renewSessionFunc(sessionId)
 }
 
-func (m *mockSessionRepository) CreateSession(userId uint32) auth.Session {
+func (m *mockSessionRepository) CreateSession(ctx context.Context, userId uint32) (auth.Session, error) {
 	return m.createSessionFunc(userId)
 }
 
@@ -71,9 +67,9 @@ func TestAuthService_Login_Success(t *testing.T) {
 		},
 	}
 	sessionRepo := &mockSessionRepository{
-		createSessionFunc: func(userId uint32) auth.Session {
+		createSessionFunc: func(userId uint32) (auth.Session, error) {
 			gotUserId = userId
-			return wantSession
+			return wantSession, nil
 		},
 	}
 
@@ -98,9 +94,9 @@ func TestAuthService_Login_UnknownUser(t *testing.T) {
 		},
 	}
 	sessionRepo := &mockSessionRepository{
-		createSessionFunc: func(userId uint32) auth.Session {
+		createSessionFunc: func(userId uint32) (auth.Session, error) {
 			t.Fatal("CreateSession should not be called for an unknown user")
-			return auth.Session{}
+			return auth.Session{}, nil
 		},
 	}
 
@@ -119,9 +115,9 @@ func TestAuthService_Login_WrongPassword(t *testing.T) {
 		},
 	}
 	sessionRepo := &mockSessionRepository{
-		createSessionFunc: func(userId uint32) auth.Session {
+		createSessionFunc: func(userId uint32) (auth.Session, error) {
 			t.Fatal("CreateSession should not be called for a wrong password")
-			return auth.Session{}
+			return auth.Session{}, nil
 		},
 	}
 
@@ -140,9 +136,9 @@ func TestAuthService_Login_PlainTextStoredPassword(t *testing.T) {
 		},
 	}
 	sessionRepo := &mockSessionRepository{
-		createSessionFunc: func(userId uint32) auth.Session {
+		createSessionFunc: func(userId uint32) (auth.Session, error) {
 			t.Fatal("CreateSession should not be called when the stored password is not a hash")
-			return auth.Session{}
+			return auth.Session{}, nil
 		},
 	}
 
@@ -162,9 +158,9 @@ func TestAuthService_Login_RepositoryError(t *testing.T) {
 		},
 	}
 	sessionRepo := &mockSessionRepository{
-		createSessionFunc: func(userId uint32) auth.Session {
+		createSessionFunc: func(userId uint32) (auth.Session, error) {
 			t.Fatal("CreateSession should not be called when the repository errors")
-			return auth.Session{}
+			return auth.Session{}, nil
 		},
 	}
 
@@ -194,7 +190,7 @@ func TestAuthService_ValidateSession_Success(t *testing.T) {
 
 	service := auth.NewAuthService(&mockUserRepository{}, sessionRepo)
 
-	gotUserId, err := service.ValidateSession(wantSessionId)
+	gotUserId, err := service.ValidateSession(t.Context(), wantSessionId)
 	if err != nil {
 		t.Fatalf("ValidateSession returned error: %v", err)
 	}
@@ -212,48 +208,55 @@ func TestAuthService_ValidateSession_NotFound(t *testing.T) {
 
 	service := auth.NewAuthService(&mockUserRepository{}, sessionRepo)
 
-	_, err := service.ValidateSession(uuid.New())
+	_, err := service.ValidateSession(t.Context(), uuid.New())
 	if !errors.Is(err, auth.ErrSessionNotFound) {
 		t.Fatalf("expected ErrSessionNotFound, got %v", err)
 	}
 }
 
+func TestAuthService_Login_SessionError(t *testing.T) {
+	wantErr := errors.New("db exploded")
+	userRepo := &mockUserRepository{
+		getUserFunc: func(ctx context.Context, username string) (user.User, error) {
+			return user.User{UserId: 1, UserName: "alice", PasswordHash: mustHash(t, "secret")}, nil
+		},
+	}
+	sessionRepo := &mockSessionRepository{
+		createSessionFunc: func(userId uint32) (auth.Session, error) { return auth.Session{}, wantErr },
+	}
+
+	_, err := auth.NewAuthService(userRepo, sessionRepo).Login(t.Context(), "alice", "secret")
+	if !errors.Is(err, wantErr) {
+		t.Fatalf("expected error to wrap %v, got %v", wantErr, err)
+	}
+}
+
 func TestAuthService_ChangePassword_Success(t *testing.T) {
 	sessionId := uuid.New()
-	var calls []string
 	var gotHash string
 	userRepo := &mockUserRepository{
 		getUserByIdFunc: func(ctx context.Context, userId uint32) (user.User, error) {
 			return user.User{UserId: userId, PasswordHash: mustHash(t, "secret")}, nil
 		},
-		updatePasswordHashFunc: func(ctx context.Context, userId uint32, passwordHash string) error {
+		updatePasswordHashFunc: func(ctx context.Context, userId uint32, passwordHash string, keptSessionIdHash []byte) error {
 			if userId != 7 {
 				t.Errorf("expected the password of user 7 to be updated, got user %d", userId)
 			}
-			calls = append(calls, "update password")
+			if !bytes.Equal(keptSessionIdHash, auth.HashSessionId(sessionId)) {
+				t.Errorf("expected the session the password is changed in to be kept, got %x", keptSessionIdHash)
+			}
 			gotHash = passwordHash
 			return nil
 		},
 	}
-	sessionRepo := &mockSessionRepository{
-		endOtherSessionsFunc: func(userId uint32, keptSessionId uuid.UUID) {
-			if userId != 7 || keptSessionId != sessionId {
-				t.Errorf("expected EndOtherSessions called with (7, %v), got (%d, %v)", sessionId, userId, keptSessionId)
-			}
-			calls = append(calls, "end sessions")
-		},
-	}
 
-	err := auth.NewAuthService(userRepo, sessionRepo).ChangePassword(t.Context(), 7, sessionId, "secret", "new-secret")
+	err := auth.NewAuthService(userRepo, &mockSessionRepository{}).ChangePassword(t.Context(), 7, sessionId, "secret", "new-secret")
 	if err != nil {
 		t.Fatalf("ChangePassword returned error: %v", err)
 	}
 
 	if !password.Matches(gotHash, "new-secret") {
 		t.Error("expected the stored hash to match the new password")
-	}
-	if got := strings.Join(calls, ", "); got != "update password, end sessions" {
-		t.Errorf("expected the sessions to end once the password has changed, got %q", got)
 	}
 }
 
@@ -277,20 +280,15 @@ func TestAuthService_ChangePassword_Errors(t *testing.T) {
 				getUserByIdFunc: func(ctx context.Context, userId uint32) (user.User, error) {
 					return user.User{UserId: userId, PasswordHash: mustHash(t, "secret")}, nil
 				},
-				updatePasswordHashFunc: func(ctx context.Context, userId uint32, passwordHash string) error {
+				updatePasswordHashFunc: func(ctx context.Context, userId uint32, passwordHash string, keptSessionIdHash []byte) error {
 					if tc.updateErr == nil {
 						t.Error("UpdatePasswordHash should not be called")
 					}
 					return tc.updateErr
 				},
 			}
-			sessionRepo := &mockSessionRepository{
-				endOtherSessionsFunc: func(userId uint32, keptSessionId uuid.UUID) {
-					t.Error("EndOtherSessions should not be called when the password hasn't changed")
-				},
-			}
 
-			err := auth.NewAuthService(userRepo, sessionRepo).ChangePassword(t.Context(), 7, uuid.New(), tc.currentPassword, tc.newPassword)
+			err := auth.NewAuthService(userRepo, &mockSessionRepository{}).ChangePassword(t.Context(), 7, uuid.New(), tc.currentPassword, tc.newPassword)
 			if !errors.Is(err, tc.want) {
 				t.Errorf("expected %v, got %v", tc.want, err)
 			}

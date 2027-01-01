@@ -13,7 +13,7 @@ type UserRepository interface {
 	GetUserById(ctx context.Context, userId uint32) (User, error)
 	GetUserByUsername(ctx context.Context, username string) (User, error)
 	UpdateNames(ctx context.Context, userId uint32, firstName string, lastName string) (User, error)
-	UpdatePasswordHash(ctx context.Context, userId uint32, passwordHash string) error
+	UpdatePasswordHash(ctx context.Context, userId uint32, passwordHash string, keptSessionIdHash []byte) error
 }
 
 type UserServiceImpl struct {
@@ -67,7 +67,7 @@ func (s *UserServiceImpl) SetNames(ctx context.Context, username string, firstNa
 }
 
 // SetPassword replaces the password of the user named username, without
-// knowing the one they have.
+// knowing the one they have, and ends all their sessions.
 func (s *UserServiceImpl) SetPassword(ctx context.Context, username string, plainPassword string) error {
 	user, err := s.repo.GetUserByUsername(ctx, username)
 	if err != nil {
@@ -79,5 +79,5 @@ func (s *UserServiceImpl) SetPassword(ctx context.Context, username string, plai
 		return err
 	}
 
-	return s.repo.UpdatePasswordHash(ctx, user.UserId, hash)
+	return s.repo.UpdatePasswordHash(ctx, user.UserId, hash, nil)
 }

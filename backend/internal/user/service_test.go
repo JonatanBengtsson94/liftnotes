@@ -15,7 +15,7 @@ type mockUserRepository struct {
 	getUserByIdFunc        func(ctx context.Context, userId uint32) (user.User, error)
 	getUserByUsernameFunc  func(ctx context.Context, username string) (user.User, error)
 	updateNamesFunc        func(ctx context.Context, userId uint32, firstName string, lastName string) (user.User, error)
-	updatePasswordHashFunc func(ctx context.Context, userId uint32, passwordHash string) error
+	updatePasswordHashFunc func(ctx context.Context, userId uint32, passwordHash string, keptSessionIdHash []byte) error
 }
 
 func (m *mockUserRepository) GetUserById(ctx context.Context, userId uint32) (user.User, error) {
@@ -30,8 +30,8 @@ func (m *mockUserRepository) UpdateNames(ctx context.Context, userId uint32, fir
 	return m.updateNamesFunc(ctx, userId, firstName, lastName)
 }
 
-func (m *mockUserRepository) UpdatePasswordHash(ctx context.Context, userId uint32, passwordHash string) error {
-	return m.updatePasswordHashFunc(ctx, userId, passwordHash)
+func (m *mockUserRepository) UpdatePasswordHash(ctx context.Context, userId uint32, passwordHash string, keptSessionIdHash []byte) error {
+	return m.updatePasswordHashFunc(ctx, userId, passwordHash, keptSessionIdHash)
 }
 
 func (m *mockUserRepository) CreateUser(ctx context.Context, u user.User) (user.User, error) {
@@ -175,8 +175,11 @@ func TestUserService_SetPassword_StoresHashedPassword(t *testing.T) {
 			}
 			return user.User{UserId: 7, UserName: username}, nil
 		},
-		updatePasswordHashFunc: func(ctx context.Context, userId uint32, passwordHash string) error {
+		updatePasswordHashFunc: func(ctx context.Context, userId uint32, passwordHash string, keptSessionIdHash []byte) error {
 			gotUserId, gotHash = userId, passwordHash
+			if keptSessionIdHash != nil {
+				t.Errorf("expected no session to be kept, got %x", keptSessionIdHash)
+			}
 			return nil
 		},
 	}
@@ -209,7 +212,7 @@ func TestUserService_SetPassword_Errors(t *testing.T) {
 				getUserByUsernameFunc: func(ctx context.Context, username string) (user.User, error) {
 					return user.User{UserId: 7}, tc.userErr
 				},
-				updatePasswordHashFunc: func(ctx context.Context, userId uint32, passwordHash string) error {
+				updatePasswordHashFunc: func(ctx context.Context, userId uint32, passwordHash string, keptSessionIdHash []byte) error {
 					t.Fatal("UpdatePasswordHash should not be called")
 					return nil
 				},

@@ -1,15 +1,18 @@
 package auth
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"uuid"
 
+	"github.com/JonatanBengtsson94/liftnotes/backend/internal/httpx"
 	"github.com/JonatanBengtsson94/liftnotes/backend/internal/identity"
 )
 
 type SessionValidator interface {
-	ValidateSession(uuid.UUID) (uint32, error)
+	ValidateSession(ctx context.Context, sessionId uuid.UUID) (uint32, error)
 }
 
 type AuthMiddleware struct {
@@ -20,6 +23,9 @@ func NewAuthMiddleware(service SessionValidator) *AuthMiddleware {
 	return &AuthMiddleware{service: service}
 }
 
+// RequireAuth passes requests with a valid session on to next, with the id of
+// its user in the context. Clients log out when they get 401 Unauthorized, so
+// that is only for a missing or ended session, and not for a failed lookup.
 func (m *AuthMiddleware) RequireAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		sessionId, err := sessionIdFromRequest(r)
@@ -28,9 +34,13 @@ func (m *AuthMiddleware) RequireAuth(next http.Handler) http.Handler {
 			return
 		}
 
-		userId, err := m.service.ValidateSession(sessionId)
-		if err != nil {
+		userId, err := m.service.ValidateSession(r.Context(), sessionId)
+		if errors.Is(err, ErrSessionNotFound) {
 			http.Error(w, "Unauthorized", http.StatusUnauthorized)
+			return
+		}
+		if err != nil {
+			httpx.InternalError(w, err)
 			return
 		}
 

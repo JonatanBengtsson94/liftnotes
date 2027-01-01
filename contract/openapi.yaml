@@ -4,8 +4,8 @@ info:
   version: unversioned
   description: |
     **Logging in:** `POST /login` returns a `session_id` and your `user_id`. Send the `session_id` with every other
-    request as `Authorization: Bearer <session_id>`. A session ends when it hasn't been used for a while, when the
-    password is changed in another session, or when the backend restarts, and requests with it then get 401.
+    request as `Authorization: Bearer <session_id>`. A session ends when it hasn't been used for a while, or when
+    the password is changed in another session or by an administrator, and requests with it then get 401.
 
     **Ids:** exercises, templates, workouts and measurements have UUIDs, which the client can choose. That lets a client
     create things offline and send them later, and sending the same thing again is safe.
