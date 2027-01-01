@@ -145,6 +145,7 @@ fun FeedContentPreview() {
                             name = "Push Day",
                             startedAt = Instant.parse("2026-10-05T17:00:00Z"),
                             completedAt = Instant.parse("2026-10-05T18:05:00Z"),
+                            isPrivate = false,
                             exercises = listOf(WorkoutExercise(Uuid.fromLongs(0, 20), "Bench Press", listOf(WorkoutSet(8, 60_000))))
                         )
                     ),
@@ -153,6 +154,7 @@ fun FeedContentPreview() {
                         Measurement(
                             id = Uuid.fromLongs(0, 2),
                             measuredAt = Instant.parse("2026-10-05T06:30:00Z"),
+                            isPrivate = false,
                             values = mapOf(MeasurementType.Weight to 62_500, MeasurementType.LeftArm to 305)
                         )
                     )

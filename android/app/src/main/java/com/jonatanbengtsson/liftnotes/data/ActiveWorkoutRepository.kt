@@ -56,7 +56,9 @@ data class ActiveWorkout(
     /** The id the workout is saved to the server under, null until the first time it's saved. */
     val workoutId: Uuid? = null,
     /** The template the workout was started from, or null if it was started without one. */
-    val templateId: Uuid? = null
+    val templateId: Uuid? = null,
+    /** Whether the workout is hidden from the user's friends once it's saved. */
+    val isPrivate: Boolean = false
 ) {
     /**
      * The workout with [replacement] in place of the exercise [exerciseId]. If it has both, their sets are
@@ -107,7 +109,8 @@ class RoomActiveWorkoutRepository(
                 name = saved?.name.orEmpty(),
                 exercises = dao.getExercises().map { it.toEntry() },
                 workoutId = saved?.workoutId,
-                templateId = saved?.templateId
+                templateId = saved?.templateId,
+                isPrivate = saved?.isPrivate ?: false
             )
             _workout.filterNotNull().collect { save(it) }
         }
@@ -122,7 +125,8 @@ class RoomActiveWorkoutRepository(
             startedAt = workout.startedAt,
             name = workout.name,
             workoutId = workout.workoutId,
-            templateId = workout.templateId
+            templateId = workout.templateId,
+            isPrivate = workout.isPrivate
         ),
         exercises = workout.exercises.mapIndexed { position, entry ->
             ActiveWorkoutExerciseEntity(exerciseId = entry.exercise.id, name = entry.exercise.name, position = position)

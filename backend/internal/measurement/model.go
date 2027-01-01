@@ -16,7 +16,9 @@ type Measurement struct {
 	MeasurementId uuid.UUID
 	UserId        uint32
 	MeasuredAt    time.Time
-	Values        Values
+	// IsPrivate hides the measurement from the user's friends.
+	IsPrivate bool
+	Values    Values
 }
 
 // Values has nil for what wasn't measured.

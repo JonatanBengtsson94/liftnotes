@@ -42,6 +42,10 @@ data class EditWorkoutUiState(
     /** When the workout started and ended as it is saved. */
     val savedStartedAt: Instant? = null,
     val savedCompletedAt: Instant? = null,
+    /** Whether the workout is hidden from the user's friends. */
+    val isPrivate: Boolean = false,
+    /** Whether the workout is private as it is saved. */
+    val savedIsPrivate: Boolean = false,
     /** The exercises stored on the device, to pick from. */
     val exercises: List<Exercise> = emptyList(),
     /** The ids of the [exercises] that are the user's own, which can be renamed and deleted. */
@@ -52,10 +56,14 @@ data class EditWorkoutUiState(
     val isSaved: Boolean = false
 ) {
     val hasChanges: Boolean
-        get() = workoutExercises != savedExercises || startedAt != savedStartedAt || completedAt != savedCompletedAt
+        get() = workoutExercises != savedExercises || startedAt != savedStartedAt || completedAt != savedCompletedAt ||
+            isPrivate != savedIsPrivate
 }
 
-/** Edits the times, exercises and sets of the user's completed workout [workoutId]. Nothing is changed until [save]. */
+/**
+ * Edits the times, exercises and sets of the user's completed workout [workoutId], and whether it's private. Nothing
+ * is changed until [save].
+ */
 class EditWorkoutViewModel(
     private val workoutId: Uuid,
     private val workoutsRepository: WorkoutsRepository,
@@ -82,7 +90,9 @@ class EditWorkoutViewModel(
                 startedAt = workout.startedAt,
                 completedAt = workout.completedAt,
                 savedStartedAt = workout.startedAt,
-                savedCompletedAt = workout.completedAt
+                savedCompletedAt = workout.completedAt,
+                isPrivate = workout.isPrivate,
+                savedIsPrivate = workout.isPrivate
             )
         }
         viewModelScope.launch {
@@ -117,6 +127,11 @@ class EditWorkoutViewModel(
         if (uiState.isSaving || completedAt.isAt(time)) return
         val sameDay = startedAt.with(time)
         uiState = uiState.copy(completedAt = (if (sameDay.isAfter(startedAt)) sameDay else sameDay.plusDays(1)).toInstant())
+    }
+
+    fun updatePrivate(isPrivate: Boolean) {
+        if (uiState.isSaving) return
+        uiState = uiState.copy(isPrivate = isPrivate)
     }
 
     /** True if it's [time] to the minute, which is all that can be picked. */
@@ -193,6 +208,7 @@ class EditWorkoutViewModel(
                     workoutId,
                     startedAt,
                     completedAt,
+                    uiState.isPrivate,
                     exercises.map { (exercise, sets) ->
                         WorkoutExercise(exercise.id, exercise.name, sets.map { WorkoutSet(it.reps.toInt(), it.weightGrams) })
                     }

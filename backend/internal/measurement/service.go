@@ -26,12 +26,13 @@ func NewMeasurementService(repo MeasurementRepository, friendRepo listing.Friend
 	return &MeasurementServiceImpl{repo: repo, friendRepo: friendRepo}
 }
 
-// GetMeasurements lists measurements for userId, who can see their own and their friends'. Asking for
-// anyone else's is listing.ErrNotFriends.
+// GetMeasurements lists measurements for userId, who can see their own and their friends' that aren't
+// private. Asking for anyone else's is listing.ErrNotFriends.
 func (s *MeasurementServiceImpl) GetMeasurements(ctx context.Context, userId uint32, filter listing.Filter) ([]Measurement, error) {
 	if err := filter.CheckAccess(ctx, s.friendRepo, userId); err != nil {
 		return nil, err
 	}
+	filter.ViewerId = userId
 	return s.repo.GetMeasurements(ctx, filter)
 }
 

@@ -11,7 +11,13 @@ import kotlin.uuid.Uuid
  */
 class FakeWorkoutsRepository : WorkoutsRepository {
 
-    data class Edit(val workoutId: Uuid, val startedAt: Instant, val completedAt: Instant, val exercises: List<WorkoutExercise>)
+    data class Edit(
+        val workoutId: Uuid,
+        val startedAt: Instant,
+        val completedAt: Instant,
+        val isPrivate: Boolean,
+        val exercises: List<WorkoutExercise>
+    )
 
     override val pendingCount = MutableStateFlow(0)
     override val completedWorkouts = MutableStateFlow(emptyList<CompletedWorkout>())
@@ -28,8 +34,14 @@ class FakeWorkoutsRepository : WorkoutsRepository {
         saveDone.await()
     }
 
-    override suspend fun edit(workoutId: Uuid, startedAt: Instant, completedAt: Instant, exercises: List<WorkoutExercise>) {
-        edits += Edit(workoutId, startedAt, completedAt, exercises)
+    override suspend fun edit(
+        workoutId: Uuid,
+        startedAt: Instant,
+        completedAt: Instant,
+        isPrivate: Boolean,
+        exercises: List<WorkoutExercise>
+    ) {
+        edits += Edit(workoutId, startedAt, completedAt, isPrivate, exercises)
     }
 
     override suspend fun delete(workoutId: Uuid) {

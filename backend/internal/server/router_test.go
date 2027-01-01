@@ -380,7 +380,7 @@ func TestIntegration_CreateExercise_OfflineOnTwoDevices(t *testing.T) {
 	}
 
 	workoutBody := func(exerciseId uuid.UUID) string {
-		return fmt.Sprintf(`{"template_id":%q,"started_at":"2024-06-01T17:00:00Z","completed_at":"2024-06-01T18:00:00Z","exercises":[{"exercise_id":%q,"sets":[{"reps":8,"weight_grams":40000}]}]}`,
+		return fmt.Sprintf(`{"template_id":%q,"started_at":"2024-06-01T17:00:00Z","completed_at":"2024-06-01T18:00:00Z","is_private":false,"exercises":[{"exercise_id":%q,"sets":[{"reps":8,"weight_grams":40000}]}]}`,
 			testutil.Id(1), exerciseId)
 	}
 	workoutId := uuid.NewV7()
@@ -566,7 +566,7 @@ func TestIntegration_DeleteExercise_WorkoutsKeepIt(t *testing.T) {
 		t.Fatalf("expected the template to be created, got %d: %s", rec.Code, rec.Body)
 	}
 	workout := fmt.Sprintf(`{"template_id":"%v","started_at":"2026-12-01T17:00:00Z","completed_at":"2026-12-01T18:00:00Z",
-		"exercises":[{"exercise_id":"%v","sets":[{"reps":5,"weight_grams":20000}]}]}`, templateId, created.ExerciseId)
+		"is_private":false,"exercises":[{"exercise_id":"%v","sets":[{"reps":5,"weight_grams":20000}]}]}`, templateId, created.ExerciseId)
 	if rec := send(http.MethodPut, workoutPath, workout); rec.Code >= 300 {
 		t.Fatalf("expected the workout to be stored, got %d: %s", rec.Code, rec.Body)
 	}
@@ -616,6 +616,7 @@ func TestIntegration_PutNewWorkoutAndGetItBack(t *testing.T) {
 		"template_name": "Full Body",
 		"started_at": "2024-03-01T17:00:00Z",
 		"completed_at": "2024-03-01T18:00:00Z",
+		"is_private": false,
 		"exercises": [{"exercise_id": %q, "sets": [{"reps": 10, "weight_grams": 50000}]}]
 	}`, benchPressId))
 
@@ -683,6 +684,7 @@ func TestIntegration_PutNewWorkout_WithoutTemplate(t *testing.T) {
 	rec := putWorkout(router, token, uuid.NewV7(), fmt.Sprintf(`{
 		"started_at": "2024-03-02T17:00:00Z",
 		"completed_at": "2024-03-02T18:00:00Z",
+		"is_private": false,
 		"exercises": [{"exercise_id": %q, "sets": [{"reps": 6, "weight_grams": 70000}]}]
 	}`, benchPressId))
 
@@ -699,6 +701,7 @@ func TestIntegration_PutNewWorkout_TemplateNameTooLong(t *testing.T) {
 		"template_name": %q,
 		"started_at": "2024-03-02T17:00:00Z",
 		"completed_at": "2024-03-02T18:00:00Z",
+		"is_private": false,
 		"exercises": [{"exercise_id": %q, "sets": [{"reps": 6, "weight_grams": 70000}]}]
 	}`, strings.Repeat("a", template.MaxTemplateNameLength+1), benchPressId))
 
@@ -716,6 +719,7 @@ func TestIntegration_PutNewWorkout_DuplicateTemplateName(t *testing.T) {
 		"template_name": "Push Day",
 		"started_at": "2024-03-02T17:00:00Z",
 		"completed_at": "2024-03-02T18:00:00Z",
+		"is_private": false,
 		"exercises": [{"exercise_id": %q, "sets": [{"reps": 6, "weight_grams": 70000}]}]
 	}`, benchPressId))
 
@@ -730,7 +734,7 @@ func TestIntegration_PutWorkout_RejectsInvalidValues(t *testing.T) {
 
 	// Each body is valid apart from the one thing its name says, so a 400 is for that.
 	body := func(templateId, exerciseId, sets string) string {
-		return fmt.Sprintf(`{"template_id":%s,"started_at":"2024-03-02T17:00:00Z","completed_at":"2024-03-02T18:00:00Z","exercises":[{"exercise_id":%s,"sets":[%s]}]}`,
+		return fmt.Sprintf(`{"template_id":%s,"started_at":"2024-03-02T17:00:00Z","completed_at":"2024-03-02T18:00:00Z","is_private":false,"exercises":[{"exercise_id":%s,"sets":[%s]}]}`,
 			templateId, exerciseId, sets)
 	}
 	pushDay, bench := fmt.Sprintf("%q", testutil.Id(1)), fmt.Sprintf("%q", benchPressId)
@@ -738,7 +742,7 @@ func TestIntegration_PutWorkout_RejectsInvalidValues(t *testing.T) {
 		name string
 		body string
 	}{
-		{"no sets", fmt.Sprintf(`{"template_id":%s,"started_at":"2024-03-02T17:00:00Z","completed_at":"2024-03-02T18:00:00Z","exercises":[]}`, pushDay)},
+		{"no sets", fmt.Sprintf(`{"template_id":%s,"started_at":"2024-03-02T17:00:00Z","completed_at":"2024-03-02T18:00:00Z","is_private":false,"exercises":[]}`, pushDay)},
 		{"zero reps", body(pushDay, bench, `{"reps":0,"weight_grams":60000}`)},
 		{"negative reps", body(pushDay, bench, `{"reps":-5,"weight_grams":60000}`)},
 		{"negative weight", body(pushDay, bench, `{"reps":8,"weight_grams":-60000}`)},
@@ -748,9 +752,10 @@ func TestIntegration_PutWorkout_RejectsInvalidValues(t *testing.T) {
 		{"numeric template id", body("1", bench, `{"reps":8,"weight_grams":60000}`)},
 		{"unknown template", body(fmt.Sprintf("%q", uuid.NewV7()), bench, `{"reps":8,"weight_grams":60000}`)},
 		{"unknown exercise", body(pushDay, fmt.Sprintf("%q", uuid.NewV7()), `{"reps":8,"weight_grams":60000}`)},
-		{"missing started_at", fmt.Sprintf(`{"template_id":%s,"completed_at":"2024-03-02T18:00:00Z","exercises":[{"exercise_id":%s,"sets":[{"reps":8,"weight_grams":60000}]}]}`, pushDay, bench)},
-		{"missing completed_at", fmt.Sprintf(`{"template_id":%s,"started_at":"2024-03-02T17:00:00Z","exercises":[{"exercise_id":%s,"sets":[{"reps":8,"weight_grams":60000}]}]}`, pushDay, bench)},
-		{"started_at after completed_at", fmt.Sprintf(`{"template_id":%s,"started_at":"2024-03-02T19:00:00Z","completed_at":"2024-03-02T18:00:00Z","exercises":[{"exercise_id":%s,"sets":[{"reps":8,"weight_grams":60000}]}]}`, pushDay, bench)},
+		{"missing started_at", fmt.Sprintf(`{"template_id":%s,"completed_at":"2024-03-02T18:00:00Z","is_private":false,"exercises":[{"exercise_id":%s,"sets":[{"reps":8,"weight_grams":60000}]}]}`, pushDay, bench)},
+		{"missing completed_at", fmt.Sprintf(`{"template_id":%s,"started_at":"2024-03-02T17:00:00Z","is_private":false,"exercises":[{"exercise_id":%s,"sets":[{"reps":8,"weight_grams":60000}]}]}`, pushDay, bench)},
+		{"missing is_private", fmt.Sprintf(`{"template_id":%s,"started_at":"2024-03-02T17:00:00Z","completed_at":"2024-03-02T18:00:00Z","exercises":[{"exercise_id":%s,"sets":[{"reps":8,"weight_grams":60000}]}]}`, pushDay, bench)},
+		{"started_at after completed_at", fmt.Sprintf(`{"template_id":%s,"started_at":"2024-03-02T19:00:00Z","completed_at":"2024-03-02T18:00:00Z","is_private":false,"exercises":[{"exercise_id":%s,"sets":[{"reps":8,"weight_grams":60000}]}]}`, pushDay, bench)},
 	}
 
 	// Both a new workout and a replacement must reject them, leaving the stored one untouched.
@@ -809,6 +814,7 @@ func TestIntegration_PutWorkout_ReplacesAndGetItBack(t *testing.T) {
 	rec := putWorkout(router, token, created.WorkoutId, fmt.Sprintf(`{
 		"started_at": "2024-03-01T16:30:00Z",
 		"completed_at": "2024-03-02T19:30:00Z",
+		"is_private": false,
 		"exercises": [
 			{"exercise_id": %q, "sets": [{"reps": 8, "weight_grams": 60000}, {"reps": 6, "weight_grams": 65000}, {"reps": 4, "weight_grams": 70000}]},
 			{"exercise_id": %q, "sets": [{"reps": 5, "weight_grams": 100000}]}
@@ -849,6 +855,7 @@ func TestIntegration_PutWorkout_MovesToAnotherTemplate(t *testing.T) {
 		"template_name": "Push Day",
 		"started_at": "2024-03-01T17:00:00Z",
 		"completed_at": "2024-03-01T18:00:00Z",
+		"is_private": false,
 		"exercises": [{"exercise_id": %q, "exercise_name": "Bench Press", "sets": [{"reps": 8, "weight_grams": 60000}]}]
 	}`, uuid.NewV7(), templateId, benchPressId))
 	assertStatus(t, rec, http.StatusOK)
@@ -873,6 +880,7 @@ func TestIntegration_PutWorkout_IdOfAnotherUsersWorkout(t *testing.T) {
 		"template_name": "Bob's Day",
 		"started_at": "2024-03-04T17:00:00Z",
 		"completed_at": "2024-03-04T18:00:00Z",
+		"is_private": false,
 		"exercises": [{"exercise_id": %q, "sets": [{"reps": 1, "weight_grams": 1000}]}]
 	}`, benchPressId))
 	if rec.Code != http.StatusConflict {
@@ -936,6 +944,7 @@ func createPushWorkoutBody() string {
 	"template_id": %q,
 	"started_at": "2024-03-01T17:00:00Z",
 	"completed_at": "2024-03-01T18:00:00Z",
+	"is_private": false,
 	"exercises": [{"exercise_id": %q, "sets": [{"reps": 8, "weight_grams": 60000}, {"reps": 6, "weight_grams": 65000}]}]
 }`, testutil.Id(1), benchPressId)
 }
@@ -951,6 +960,7 @@ func createWorkoutBodyAt(completedAt string) string {
 		"template_id": %q,
 		"started_at": %q,
 		"completed_at": %q,
+		"is_private": false,
 		"exercises": [{"exercise_id": %q, "sets": [{"reps": 8, "weight_grams": 60000}]}]
 	}`, testutil.Id(1), completed.Add(-time.Hour).Format(time.RFC3339), completedAt, benchPressId)
 }
@@ -1028,8 +1038,8 @@ func TestIntegration_GetWorkouts_ResponseContainsOnlyExpectedFields(t *testing.T
 		t.Fatal("expected at least the seeded workout to be listed")
 	}
 	for _, item := range raw["workouts"] {
-		if len(item) != 7 {
-			t.Errorf("expected exactly workout_id, user_id, template_id, template_name, started_at, completed_at and exercises, got %v", item)
+		if len(item) != 8 {
+			t.Errorf("expected exactly workout_id, user_id, template_id, template_name, started_at, completed_at, is_private and exercises, got %v", item)
 		}
 		if exercises, ok := item["exercises"].([]any); !ok || len(exercises) == 0 {
 			t.Errorf("expected the workout's exercises, got %v", item)
@@ -1067,6 +1077,7 @@ func TestIntegration_GetWorkouts_ReflectsModifiedCompletedAt(t *testing.T) {
 	rec := putWorkout(router, token, first.WorkoutId, fmt.Sprintf(`{
 		"started_at": "2033-05-03T09:00:00Z",
 		"completed_at": "2033-05-03T10:00:00Z",
+		"is_private": false,
 		"exercises": [{"exercise_id": %q, "sets": [{"reps": 8, "weight_grams": 60000}]}]
 	}`, benchPressId))
 	if rec.Result().StatusCode != http.StatusOK {
@@ -1331,8 +1342,8 @@ func TestIntegration_GetTemplates_ReturnsLatestWorkout(t *testing.T) {
 	router := newTestRouter(t)
 	token := mustLogin(t, router, "alice", "secret")
 
-	first := mustCreateWorkout(t, router, token, fmt.Sprintf(`{"template_name":"Latest Check","started_at":"2024-05-01T09:00:00Z","completed_at":"2024-05-01T10:00:00Z","exercises":[{"exercise_id":%q,"sets":[{"reps":5,"weight_grams":50000}]}]}`, benchPressId))
-	second := mustCreateWorkout(t, router, token, fmt.Sprintf(`{"template_id":%q,"started_at":"2024-05-08T09:00:00Z","completed_at":"2024-05-08T10:00:00Z","exercises":[{"exercise_id":%q,"sets":[{"reps":5,"weight_grams":52500},{"reps":4,"weight_grams":52500}]},{"exercise_id":%q,"sets":[{"reps":10,"weight_grams":20000}]}]}`, first.TemplateId, benchPressId, dumbbellBenchPressId))
+	first := mustCreateWorkout(t, router, token, fmt.Sprintf(`{"template_name":"Latest Check","started_at":"2024-05-01T09:00:00Z","completed_at":"2024-05-01T10:00:00Z","is_private":false,"exercises":[{"exercise_id":%q,"sets":[{"reps":5,"weight_grams":50000}]}]}`, benchPressId))
+	second := mustCreateWorkout(t, router, token, fmt.Sprintf(`{"template_id":%q,"started_at":"2024-05-08T09:00:00Z","completed_at":"2024-05-08T10:00:00Z","is_private":false,"exercises":[{"exercise_id":%q,"sets":[{"reps":5,"weight_grams":52500},{"reps":4,"weight_grams":52500}]},{"exercise_id":%q,"sets":[{"reps":10,"weight_grams":20000}]}]}`, first.TemplateId, benchPressId, dumbbellBenchPressId))
 
 	req := httptest.NewRequest(http.MethodGet, "/templates", nil)
 	req.Header.Set("Authorization", "Bearer "+token)
@@ -1395,7 +1406,7 @@ func TestIntegration_GetTemplates_OrderFollowsLatestWorkout(t *testing.T) {
 	// Far-future dates keep these two templates ahead of anything other tests log.
 	logWorkout := func(templateRef, completedAt string) workout.WorkoutResponse {
 		t.Helper()
-		body := fmt.Sprintf(`{%s,"started_at":%q,"completed_at":%q,"exercises":[{"exercise_id":%q,"sets":[{"reps":5,"weight_grams":50000}]}]}`,
+		body := fmt.Sprintf(`{%s,"started_at":%q,"completed_at":%q,"is_private":false,"exercises":[{"exercise_id":%q,"sets":[{"reps":5,"weight_grams":50000}]}]}`,
 			templateRef, completedAt, completedAt, benchPressId)
 		return mustCreateWorkout(t, router, token, body)
 	}
@@ -1501,6 +1512,7 @@ func TestIntegration_GetWorkoutsByTemplate(t *testing.T) {
 		"template_name": "Integration By Template",
 		"started_at": "2037-05-03T09:00:00Z",
 		"completed_at": "2037-05-03T10:00:00Z",
+		"is_private": false,
 		"exercises": [{"exercise_id": %q, "sets": [{"reps": 8, "weight_grams": 60000}]}]
 	}`, benchPressId))
 
@@ -1543,8 +1555,8 @@ func TestIntegration_GetWorkoutsByTemplate_ResponseContainsOnlyExpectedFields(t 
 		t.Fatal("expected at least the seeded workout to be listed")
 	}
 	for _, item := range raw["workouts"] {
-		if len(item) != 7 {
-			t.Errorf("expected exactly workout_id, user_id, template_id, template_name, started_at, completed_at and exercises, got %v", item)
+		if len(item) != 8 {
+			t.Errorf("expected exactly workout_id, user_id, template_id, template_name, started_at, completed_at, is_private and exercises, got %v", item)
 		}
 	}
 }
@@ -1612,7 +1624,7 @@ func TestIntegration_EditAndDeleteWorkout(t *testing.T) {
 	}
 	body := func(weightGrams int) string {
 		return fmt.Sprintf(`{"template_id":"%v","started_at":"2026-12-01T17:00:00Z","completed_at":"2026-12-01T18:00:00Z",
-			"exercises":[{"exercise_id":"%v","sets":[{"reps":5,"weight_grams":%d}]}]}`, templateId, benchPressId, weightGrams)
+			"is_private":false,"exercises":[{"exercise_id":"%v","sets":[{"reps":5,"weight_grams":%d}]}]}`, templateId, benchPressId, weightGrams)
 	}
 
 	if rec := send(http.MethodPut, workoutPath, body(60000)); rec.Code != http.StatusCreated {
@@ -1652,10 +1664,10 @@ func TestIntegration_EditAndDeleteMeasurement(t *testing.T) {
 	}
 
 	path := "/measurements/" + uuid.NewV7().String()
-	if rec := send(http.MethodPut, path, `{"measured_at":"2026-12-01T06:30:00Z","weight_grams":82500,"hips_millimeters":980}`); rec.Code != http.StatusCreated {
+	if rec := send(http.MethodPut, path, `{"measured_at":"2026-12-01T06:30:00Z","is_private":false,"weight_grams":82500,"hips_millimeters":980}`); rec.Code != http.StatusCreated {
 		t.Fatalf("expected status 201, got %d: %s", rec.Code, rec.Body)
 	}
-	if rec := send(http.MethodPut, path, `{"measured_at":"2026-12-01T06:30:00Z","weight_grams":82000}`); rec.Code != http.StatusOK {
+	if rec := send(http.MethodPut, path, `{"measured_at":"2026-12-01T06:30:00Z","is_private":false,"weight_grams":82000}`); rec.Code != http.StatusOK {
 		t.Fatalf("expected status 200, got %d: %s", rec.Code, rec.Body)
 	}
 	if got := send(http.MethodGet, "/measurements?user_id=1", "").Body.String(); !strings.Contains(got, `"weight_grams":82000`) || strings.Contains(got, "hips") {
@@ -1701,7 +1713,7 @@ func TestIntegration_PutMeasurement_IdOfAnotherUsersMeasurement(t *testing.T) {
 	alice := mustLogin(t, router, "alice", "secret")
 	bob := mustLogin(t, router, "bob", "secret")
 	path := "/measurements/" + uuid.NewV7().String()
-	body := `{"measured_at": "2024-05-01T07:00:00Z", "weight_grams": 80000}`
+	body := `{"measured_at": "2024-05-01T07:00:00Z", "is_private": false, "weight_grams": 80000}`
 
 	assertStatus(t, sendBody(router, http.MethodPut, bob, path, body), http.StatusCreated)
 	t.Cleanup(func() { send(router, http.MethodDelete, bob, path) })

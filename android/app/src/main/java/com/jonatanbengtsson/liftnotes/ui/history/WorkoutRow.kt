@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -13,6 +12,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.jonatanbengtsson.liftnotes.R
 import com.jonatanbengtsson.liftnotes.data.CompletedWorkout
+import com.jonatanbengtsson.liftnotes.ui.EntryTitle
 import com.jonatanbengtsson.liftnotes.ui.SecondaryText
 import com.jonatanbengtsson.liftnotes.ui.workout.ExerciseSummary
 import com.jonatanbengtsson.liftnotes.ui.workout.formatElapsed
@@ -28,7 +28,7 @@ internal fun WorkoutRow(workout: CompletedWorkout, onClick: () -> Unit) {
         DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withZone(ZoneId.systemDefault())
     }
     Column(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp)) {
-        Text(text = workout.name, style = MaterialTheme.typography.titleMedium)
+        EntryTitle(text = workout.name, isPrivate = workout.isPrivate, style = MaterialTheme.typography.titleMedium)
         SecondaryText(
             text = stringResource(
                 R.string.history_date_and_duration,

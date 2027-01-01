@@ -1,5 +1,7 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Liftnotes</string>
+    <string name="private_title">Private</string>
+    <string name="private_explanation">Hide it from your friends</string>
     <string name="login_username">Username</string>
     <string name="login_password">Password</string>
     <string name="login_show_password">Show password</string>
@@ -150,7 +152,7 @@
     <string name="friends_tab_feed">Feed</string>
     <string name="friends_add">Add friend</string>
     <string name="friends_not_logged_in">Log in to see your friends.</string>
-    <string name="friends_empty">No friends yet. Friends can see each other\'s workouts and measurements.</string>
+    <string name="friends_empty">No friends yet. Friends can see each other\'s workouts and measurements, except the private ones.</string>
     <string name="friends_incoming_request">Wants to be friends</string>
     <string name="friends_accept">Accept</string>
     <string name="friends_decline">Decline</string>
@@ -162,7 +164,7 @@
     <string name="feed_empty">Nothing here yet. Your friends\' workouts and measurements show up here.</string>
     <string name="add_friend_title">Add friend</string>
     <string name="add_friend_username">Username</string>
-    <string name="add_friend_explanation">You\'ll see each other\'s workouts and measurements once they accept.</string>
+    <string name="add_friend_explanation">You\'ll see each other\'s workouts and measurements, except the private ones, once they accept.</string>
     <string name="add_friend_error_unknown_user">Nobody has this username</string>
     <string name="add_friend_error_own_username">This is your own username</string>
     <string name="add_friend_confirm">Send request</string>

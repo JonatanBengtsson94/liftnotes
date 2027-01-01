@@ -85,6 +85,7 @@ import com.jonatanbengtsson.liftnotes.data.SetEntry
 import com.jonatanbengtsson.liftnotes.data.WorkoutExerciseEntry
 import com.jonatanbengtsson.liftnotes.ui.ConfirmationDialog
 import com.jonatanbengtsson.liftnotes.ui.DragHandle
+import com.jonatanbengtsson.liftnotes.ui.PrivateSwitch
 import com.jonatanbengtsson.liftnotes.ui.ReorderState
 import com.jonatanbengtsson.liftnotes.ui.ReorderableItem
 import com.jonatanbengtsson.liftnotes.ui.exercises.CreateExerciseButton
@@ -122,6 +123,7 @@ fun WorkoutScreen(
         onToggleSetCompleted = viewModel::toggleSetCompleted,
         onWeightChange = viewModel::updateWeight,
         onRepsChange = viewModel::updateReps,
+        onPrivateChange = viewModel::updatePrivate,
         onSave = viewModel::saveWorkout,
         onDiscard = {
             viewModel.discardWorkout()
@@ -151,6 +153,7 @@ fun WorkoutContent(
     onToggleSetCompleted: (exerciseId: Uuid, setIndex: Int) -> Unit,
     onWeightChange: (exerciseId: Uuid, setIndex: Int, weightKg: String) -> Unit,
     onRepsChange: (exerciseId: Uuid, setIndex: Int, reps: String) -> Unit,
+    onPrivateChange: (Boolean) -> Unit,
     onSave: () -> Unit,
     onDiscard: () -> Unit,
     onExerciseClick: (exerciseId: Uuid) -> Unit,
@@ -241,8 +244,10 @@ fun WorkoutContent(
             if (uiState.workoutExercises.isNotEmpty()) {
                 item {
                     WorkoutActions(
+                        isPrivate = uiState.isPrivate,
                         isSaving = uiState.isSaving,
                         errorMessage = uiState.saveErrorMessage,
+                        onPrivateChange = onPrivateChange,
                         onSave = { if (uiState.uncompletedSetsLeftOut > 0) confirmSave = true else saveOrAskForName() },
                         onDiscard = { confirmDiscard = true }
                     )
@@ -309,8 +314,16 @@ fun WorkoutContent(
 }
 
 @Composable
-private fun WorkoutActions(isSaving: Boolean, @StringRes errorMessage: Int?, onSave: () -> Unit, onDiscard: () -> Unit) {
+private fun WorkoutActions(
+    isPrivate: Boolean,
+    isSaving: Boolean,
+    @StringRes errorMessage: Int?,
+    onPrivateChange: (Boolean) -> Unit,
+    onSave: () -> Unit,
+    onDiscard: () -> Unit
+) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        PrivateSwitch(isPrivate = isPrivate, onPrivateChange = onPrivateChange)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(
                 onClick = onDiscard,
@@ -763,6 +776,7 @@ fun WorkoutContentPreview() {
             onToggleSetCompleted = { _, _ -> },
             onWeightChange = { _, _, _ -> },
             onRepsChange = { _, _, _ -> },
+            onPrivateChange = {},
             onSave = {},
             onDiscard = {},
             onExerciseClick = {}

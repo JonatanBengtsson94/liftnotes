@@ -165,6 +165,7 @@ func TestWorkoutHandler_GetWorkout_ResponseContainsOnlyExpectedFields(t *testing
 		"template_name": "Push Day",
 		"started_at":    "2024-01-15T09:00:00Z",
 		"completed_at":  wantCompletedAt,
+		"is_private":    false,
 		"exercises": []any{
 			map[string]any{
 				"exercise_id":   "00000000-0000-0000-0000-000000000001",
@@ -331,6 +332,7 @@ const putWorkoutBody = `{
 	"template_id": "00000000-0000-0000-0000-000000000001",
 	"started_at": "2024-01-15T09:00:00Z",
 	"completed_at": "2024-01-15T10:00:00Z",
+	"is_private": false,
 	"exercises": [
 		{"exercise_id": "00000000-0000-0000-0000-000000000001", "sets": [{"reps": 8, "weight_grams": 60000}, {"reps": 6, "weight_grams": 65000}]}
 	]
@@ -430,6 +432,7 @@ func TestWorkoutHandler_PutWorkout_PassesTemplateName(t *testing.T) {
 		"template_name": "Leg Day",
 		"started_at": "2024-01-15T09:00:00Z",
 		"completed_at": "2024-01-15T10:00:00Z",
+		"is_private": false,
 		"exercises": [{"exercise_id": "00000000-0000-0000-0000-000000000002", "sets": [{"reps": 5, "weight_grams": 100000}]}]
 	}`, true)
 	rec := httptest.NewRecorder()
@@ -696,6 +699,7 @@ func TestWorkoutHandler_GetWorkouts_ResponseContainsOnlyExpectedFields(t *testin
 		"template_name": "Push Day",
 		"started_at":    "2024-01-15T09:00:00Z",
 		"completed_at":  "2024-01-15T10:00:00Z",
+		"is_private":    false,
 		"exercises": []any{map[string]any{
 			"exercise_id":   "00000000-0000-0000-0000-000000000001",
 			"exercise_name": "Bench Press",

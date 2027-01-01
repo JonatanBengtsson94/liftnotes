@@ -30,7 +30,7 @@ func NewPostgresWorkoutRepository(db *pgxpool.Pool) *PostgresWorkoutRepository {
 
 // GetWorkoutByWorkoutId returns the workout whoever it belongs to, which is its Template.UserId.
 func (r *PostgresWorkoutRepository) GetWorkoutByWorkoutId(ctx context.Context, workoutId uuid.UUID) (Workout, error) {
-	query := `SELECT w.started_at, w.completed_at, t.template_id, t.user_id, t.template_name, s.reps, s.weight_grams, e.exercise_id, e.exercise_name
+	query := `SELECT w.started_at, w.completed_at, w.is_private, t.template_id, t.user_id, t.template_name, s.reps, s.weight_grams, e.exercise_id, e.exercise_name
 		FROM workouts AS w
 		JOIN templates AS t ON w.template_id = t.template_id
 		JOIN sets AS s ON w.workout_id = s.workout_id
@@ -50,6 +50,7 @@ func (r *PostgresWorkoutRepository) GetWorkoutByWorkoutId(ctx context.Context, w
 		if err := rows.Scan(
 			&workout.StartedAt,
 			&workout.CompletedAt,
+			&workout.IsPrivate,
 			&workout.Template.TemplateId,
 			&workout.Template.UserId,
 			&workout.Template.TemplateName,
@@ -81,15 +82,16 @@ func (r *PostgresWorkoutRepository) GetWorkouts(ctx context.Context, filter Filt
 	}
 
 	// A LIMIT of NULL is none.
-	query := `SELECT w.workout_id, w.started_at, w.completed_at, w.template_id, w.user_id, w.template_name,
+	query := `SELECT w.workout_id, w.started_at, w.completed_at, w.is_private, w.template_id, w.user_id, w.template_name,
 			s.reps, s.weight_grams, e.exercise_id, e.exercise_name
 		FROM (
-			SELECT w.workout_id, w.started_at, w.completed_at, t.template_id, t.user_id, t.template_name
+			SELECT w.workout_id, w.started_at, w.completed_at, w.is_private, t.template_id, t.user_id, t.template_name
 			FROM workouts AS w
 			JOIN templates AS t ON w.template_id = t.template_id
 			WHERE t.user_id = ANY($1)
 				AND ($2::timestamp IS NULL OR w.completed_at <= $2)
 				AND ($3::uuid IS NULL OR t.template_id = $3)
+				AND (NOT w.is_private OR t.user_id = $5)
 			ORDER BY w.completed_at DESC, w.workout_id DESC
 			LIMIT $4
 		) AS w
@@ -97,7 +99,7 @@ func (r *PostgresWorkoutRepository) GetWorkouts(ctx context.Context, filter Filt
 		LEFT JOIN exercises AS e ON e.exercise_id = s.exercise_id
 		ORDER BY w.completed_at DESC, w.workout_id DESC, s.set_id`
 
-	rows, err := r.db.Query(ctx, query, filter.UserIds, filter.Until, filter.TemplateId, filter.Limit)
+	rows, err := r.db.Query(ctx, query, filter.UserIds, filter.Until, filter.TemplateId, filter.Limit, filter.ViewerId)
 	if err != nil {
 		return nil, fmt.Errorf("Get workouts failed: %w", err)
 	}
@@ -117,6 +119,7 @@ func (r *PostgresWorkoutRepository) GetWorkouts(ctx context.Context, filter Filt
 			&workout.WorkoutId,
 			&workout.StartedAt,
 			&workout.CompletedAt,
+			&workout.IsPrivate,
 			&workout.Template.TemplateId,
 			&workout.Template.UserId,
 			&workout.Template.TemplateName,
@@ -151,11 +154,11 @@ func (r *PostgresWorkoutRepository) GetWorkouts(ctx context.Context, filter Filt
 // workout between PutWorkout finding no workout and inserting one.
 var errWorkoutCreatedConcurrently = errors.New("workout created concurrently")
 
-// PutWorkout replaces the times, all sets and the template of the user's
-// workout with workout.WorkoutId, or creates the workout if there is none, in
-// one transaction either way. created reports which happened. An existing
-// workout keeps its template if Template.TemplateId is unset. An id taken by
-// another user's workout is ErrWorkoutIdTaken.
+// PutWorkout replaces the times, privacy, all sets and the template of the
+// user's workout with workout.WorkoutId, or creates the workout if there is
+// none, in one transaction either way. created reports which happened. An
+// existing workout keeps its template if Template.TemplateId is unset. An id
+// taken by another user's workout is ErrWorkoutIdTaken.
 func (r *PostgresWorkoutRepository) PutWorkout(ctx context.Context, userId uint32, workout Workout) (Workout, bool, error) {
 	// The columns have no time zone, and pgx would store the times as they read in the one they're in.
 	workout.StartedAt = workout.StartedAt.UTC()
@@ -276,10 +279,10 @@ func insertWorkout(ctx context.Context, tx pgx.Tx, userId uint32, workout *Worko
 	}
 
 	query := `
-		INSERT INTO workouts (workout_id, template_id, started_at, completed_at)
-		VALUES ($1, $2, $3, $4)
+		INSERT INTO workouts (workout_id, template_id, started_at, completed_at, is_private)
+		VALUES ($1, $2, $3, $4, $5)
 	`
-	if _, err := tx.Exec(ctx, query, workout.WorkoutId, workout.Template.TemplateId, workout.StartedAt, workout.CompletedAt); err != nil {
+	if _, err := tx.Exec(ctx, query, workout.WorkoutId, workout.Template.TemplateId, workout.StartedAt, workout.CompletedAt, workout.IsPrivate); err != nil {
 		if database.IsUniqueViolation(err) {
 			return ErrWorkoutIdTaken
 		}
@@ -288,15 +291,15 @@ func insertWorkout(ctx context.Context, tx pgx.Tx, userId uint32, workout *Worko
 	return nil
 }
 
-// replaceWorkout updates workout's times and template and deletes its sets,
-// ready for the new ones.
+// replaceWorkout updates workout's times, privacy and template and deletes its
+// sets, ready for the new ones.
 func replaceWorkout(ctx context.Context, tx pgx.Tx, workout Workout) error {
 	query := `
 		UPDATE workouts
-		SET started_at = $1, completed_at = $2, template_id = $3, updated_at = CURRENT_TIMESTAMP
-		WHERE workout_id = $4
+		SET started_at = $1, completed_at = $2, is_private = $3, template_id = $4, updated_at = CURRENT_TIMESTAMP
+		WHERE workout_id = $5
 	`
-	if _, err := tx.Exec(ctx, query, workout.StartedAt, workout.CompletedAt, workout.Template.TemplateId, workout.WorkoutId); err != nil {
+	if _, err := tx.Exec(ctx, query, workout.StartedAt, workout.CompletedAt, workout.IsPrivate, workout.Template.TemplateId, workout.WorkoutId); err != nil {
 		return fmt.Errorf("Modify workout failed: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `DELETE FROM sets WHERE workout_id = $1`, workout.WorkoutId); err != nil {

@@ -71,6 +71,7 @@ class FeedContentTest {
             name = name,
             startedAt = Instant.parse("2026-10-04T17:00:00Z"),
             completedAt = Instant.parse("2026-10-04T18:00:00Z"),
+            isPrivate = false,
             exercises = emptyList()
         )
     )
@@ -78,7 +79,7 @@ class FeedContentTest {
     private val measured = FeedEntry.Measured(
         carol,
         // The id of a workout too, as nothing keeps the two apart.
-        Measurement(testId(1), Instant.parse("2026-10-04T07:00:00Z"), mapOf(MeasurementType.Weight to 62_500, MeasurementType.Waist to 700))
+        Measurement(testId(1), Instant.parse("2026-10-04T07:00:00Z"), isPrivate = false, mapOf(MeasurementType.Weight to 62_500, MeasurementType.Waist to 700))
     )
 
     @Test

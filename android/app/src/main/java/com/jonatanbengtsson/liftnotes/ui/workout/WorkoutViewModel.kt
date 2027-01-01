@@ -45,6 +45,8 @@ data class WorkoutUiState(
     val name: String = "",
     /** The exercises added to the workout, in the order they're shown. */
     val workoutExercises: List<WorkoutExerciseEntry> = emptyList(),
+    /** Whether the workout is hidden from the user's friends once it's saved. */
+    val isPrivate: Boolean = false,
     /** The exercises stored on the device, to pick from. */
     val exercises: List<Exercise> = emptyList(),
     /** The ids of the [exercises] that are the user's own, which can be renamed and deleted. */
@@ -97,7 +99,8 @@ class WorkoutViewModel(
                     isLoadingWorkout = false,
                     startedAt = workout.startedAt,
                     name = workout.name,
-                    workoutExercises = workout.exercises
+                    workoutExercises = workout.exercises,
+                    isPrivate = workout.isPrivate
                 )
             }
         }
@@ -128,6 +131,8 @@ class WorkoutViewModel(
         if (!fitsTemplateName(name)) return
         activeWorkoutRepository.update { it.copy(name = name) }
     }
+
+    fun updatePrivate(isPrivate: Boolean) = activeWorkoutRepository.update { it.copy(isPrivate = isPrivate) }
 
     /**
      * Adds [exercise] to the end of the workout, unless it's already in it. Its sets are those of the
@@ -250,6 +255,7 @@ class WorkoutViewModel(
             name = workout.name.trim().ifEmpty { UNNAMED_WORKOUT_NAME },
             startedAt = workout.startedAt ?: completedAt,
             completedAt = completedAt,
+            isPrivate = workout.isPrivate,
             exercises = exercises
         )
         // The workout itself is among the completed ones if it has been saved before.

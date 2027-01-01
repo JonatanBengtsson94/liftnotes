@@ -75,7 +75,7 @@ class WorkoutViewModelTest {
     }
 
     private fun completedWorkout(n: Int, completedAt: Instant, vararg exercises: WorkoutExercise) =
-        CompletedWorkout(testId(n), testId(10), "Leg day", completedAt.minusSeconds(3600), completedAt, exercises.toList())
+        CompletedWorkout(testId(n), testId(10), "Leg day", completedAt.minusSeconds(3600), completedAt, isPrivate = false, exercises.toList())
 
     @Test
     fun `shows the stored exercises`() {
@@ -525,6 +525,19 @@ class WorkoutViewModelTest {
     }
 
     @Test
+    fun `a private workout is saved as private, and the next one isn't`() {
+        givenWorkoutToSave()
+        viewModel.updatePrivate(true)
+        assertTrue(viewModel.uiState.isPrivate)
+
+        viewModel.saveWorkout()
+        workoutsRepository.saveDone.complete(Unit)
+
+        assertTrue(workoutsRepository.saves.single().second.isPrivate)
+        assertFalse(viewModel.uiState.isPrivate)
+    }
+
+    @Test
     fun `saving keeps the completed sets under the workout's name, completed now`() {
         givenWorkoutToSave()
 
@@ -537,6 +550,7 @@ class WorkoutViewModelTest {
                 name = "Push day",
                 startedAt = startedAt,
                 completedAt = now,
+                isPrivate = false,
                 exercises = listOf(WorkoutExercise(squat.id, squat.name, listOf(WorkoutSet(reps = 5, weightGrams = 102500))))
             ),
             workout

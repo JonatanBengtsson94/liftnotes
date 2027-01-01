@@ -341,7 +341,7 @@ class RoomExercisesRepositoryTest {
                 testId(20),
                 testId(10),
                 templateIsNew = false,
-                FinishedWorkout("Push day", Instant.EPOCH, Instant.EPOCH, listOf(WorkoutExercise(created.id, created.name, sets)))
+                FinishedWorkout("Push day", Instant.EPOCH, Instant.EPOCH, isPrivate = false, listOf(WorkoutExercise(created.id, created.name, sets)))
             )
         )
         api.onCreate = { ApiResult.Success(ServerExercise(landminePress, isGlobal = false)) }
@@ -395,6 +395,7 @@ class RoomExercisesRepositoryTest {
             "Push day",
             Instant.EPOCH,
             Instant.EPOCH,
+            isPrivate = false,
             listOf(WorkoutExercise(exercise.id, exercise.name, listOf(WorkoutSet(5, 40000))))
         )
     )

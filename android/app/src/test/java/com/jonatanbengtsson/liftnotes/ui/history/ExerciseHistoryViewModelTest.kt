@@ -32,6 +32,7 @@ class ExerciseHistoryViewModelTest {
         name = name,
         startedAt = Instant.parse(completedAt).minusSeconds(3600),
         completedAt = Instant.parse(completedAt),
+        isPrivate = false,
         exercises = exercises.toList()
     )
 

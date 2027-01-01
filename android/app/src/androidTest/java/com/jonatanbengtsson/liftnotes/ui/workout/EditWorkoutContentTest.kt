@@ -3,6 +3,7 @@ package com.jonatanbengtsson.liftnotes.ui.workout
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -58,6 +59,7 @@ class EditWorkoutContentTest {
                     onRemoveSet = { _, _ -> },
                     onWeightChange = { _, _, _ -> },
                     onRepsChange = { _, _, _ -> },
+                    onPrivateChange = { exerciseEvents += "private $it" },
                     onSave = { saves++ },
                     onClose = { closes++ },
                     onExerciseClick = {}
@@ -87,6 +89,15 @@ class EditWorkoutContentTest {
         composeRule.onNodeWithText(context.getString(R.string.workout_remove_exercise_confirm)).performClick()
 
         assertEquals(listOf("remove ${testId(1)}"), exerciseEvents)
+    }
+
+    @Test
+    fun aPrivateWorkoutCanBeShared() {
+        setContent(unchanged.copy(isPrivate = true, savedIsPrivate = true))
+
+        composeRule.onNodeWithText(context.getString(R.string.private_title)).assertIsOn().performClick()
+
+        assertEquals(listOf("private false"), exerciseEvents)
     }
 
     @Test

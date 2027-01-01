@@ -51,9 +51,9 @@ class ApiFeedRepositoryTest {
     private fun at(minute: Int): Instant = Instant.parse("2026-10-04T00:00:00Z").plusSeconds(60L * minute)
 
     private fun workout(id: Int, minute: Int) =
-        CompletedWorkout(testId(id), testId(1000), "Push Day", at(minute - 60), at(minute), exercises = emptyList())
+        CompletedWorkout(testId(id), testId(1000), "Push Day", at(minute - 60), at(minute), isPrivate = false, exercises = emptyList())
 
-    private fun measurement(id: Int, minute: Int) = Measurement(testId(id), at(minute), mapOf(MeasurementType.Weight to 82_500))
+    private fun measurement(id: Int, minute: Int) = Measurement(testId(id), at(minute), isPrivate = false, mapOf(MeasurementType.Weight to 82_500))
 
     /** Every page until there are no more. */
     private suspend fun allPages(): List<FeedPage> {

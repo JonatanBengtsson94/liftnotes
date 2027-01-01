@@ -34,6 +34,8 @@ type Workout struct {
 	WorkoutId   uuid.UUID
 	StartedAt   time.Time
 	CompletedAt time.Time
-	Template    template.Template
-	Sets        []set.Set
+	// IsPrivate hides the workout from the user's friends.
+	IsPrivate bool
+	Template  template.Template
+	Sets      []set.Set
 }

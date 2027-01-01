@@ -15,6 +15,8 @@ var ErrNotFriends = errors.New("users are not friends")
 
 // A Filter narrows a list of things users have logged, sorted newest first.
 type Filter struct {
+	// ViewerId is who the list is for. Other users' private things are left out.
+	ViewerId uint32
 	// UserIds is whose things to list.
 	UserIds []uint32
 	// Until leaves out things from after it, if set.

@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.jonatanbengtsson.liftnotes.R
 import com.jonatanbengtsson.liftnotes.data.Measurement
 import com.jonatanbengtsson.liftnotes.data.MeasurementType
+import com.jonatanbengtsson.liftnotes.ui.EntryTitle
 import com.jonatanbengtsson.liftnotes.ui.ExpandableSummary
 import com.jonatanbengtsson.liftnotes.ui.theme.LiftnotesTheme
 import java.time.Instant
@@ -33,7 +34,11 @@ import kotlin.uuid.Uuid
 internal fun MeasurementRow(measurement: Measurement, onClick: (() -> Unit)?) {
     val clickable = if (onClick == null) Modifier else Modifier.clickable(onClick = onClick)
     Column(modifier = Modifier.fillMaxWidth().then(clickable).padding(vertical = 8.dp)) {
-        Text(text = formatDate(measurement.measuredAt), style = MaterialTheme.typography.titleMedium)
+        EntryTitle(
+            text = formatDate(measurement.measuredAt),
+            isPrivate = measurement.isPrivate,
+            style = MaterialTheme.typography.titleMedium
+        )
         MeasurementSummary(measurement.values)
     }
 }
@@ -75,6 +80,7 @@ fun MeasurementRowPreview() {
             Measurement(
                 id = Uuid.fromLongs(0, 1),
                 measuredAt = Instant.parse("2026-10-09T06:30:00Z"),
+                isPrivate = false,
                 values = mapOf(MeasurementType.Weight to 82500, MeasurementType.Shoulders to 1200, MeasurementType.LeftArm to 385)
             ),
             onClick = {}

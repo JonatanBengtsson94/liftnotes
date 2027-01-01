@@ -71,6 +71,7 @@ fun HistoryContentPreview() {
                         name = "Leg Day",
                         startedAt = Instant.parse("2026-10-02T17:00:00Z"),
                         completedAt = Instant.parse("2026-10-02T17:48:30Z"),
+                        isPrivate = false,
                         exercises = emptyList()
                     ),
                     CompletedWorkout(
@@ -79,6 +80,7 @@ fun HistoryContentPreview() {
                         name = "Push Day",
                         startedAt = Instant.parse("2026-09-30T17:00:00Z"),
                         completedAt = Instant.parse("2026-09-30T18:05:00Z"),
+                        isPrivate = false,
                         exercises = listOf(
                             WorkoutExercise(Uuid.fromLongs(0, 20), "Bench Press", listOf(WorkoutSet(8, 60_000))),
                             WorkoutExercise(Uuid.fromLongs(0, 21), "Dips", listOf(WorkoutSet(12, 0)))

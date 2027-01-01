@@ -115,7 +115,7 @@ class ExerciseDaoTest {
         val start = Instant.parse("2026-10-04T17:00:00Z")
         val end = Instant.parse("2026-10-04T18:00:00Z")
         database.workoutDao().replaceWorkout(
-            WorkoutEntity(testId(20), testId(10), "Push day", start, end),
+            WorkoutEntity(testId(20), testId(10), "Push day", start, end, isPrivate = false),
             listOf(
                 WorkoutSetEntity(testId(20), 0, landminePress.exerciseId, landminePress.name, 5, 40000),
                 WorkoutSetEntity(testId(20), 1, squat.exerciseId, squat.name, 5, 100000)

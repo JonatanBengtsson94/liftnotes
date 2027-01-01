@@ -28,7 +28,7 @@ class FriendProfileViewModelTest {
     private val friendsRepository = FakeFriendsRepository()
     private val viewModel by lazy { FriendProfileViewModel(2, friendsRepository) }
 
-    private val measurement = Measurement(testId(30), Instant.parse("2026-10-04T12:00:00Z"), mapOf(MeasurementType.Weight to 82_500))
+    private val measurement = Measurement(testId(30), Instant.parse("2026-10-04T12:00:00Z"), isPrivate = false, mapOf(MeasurementType.Weight to 82_500))
     private val workouts = listOf(
         CompletedWorkout(
             id = testId(20),
@@ -36,6 +36,7 @@ class FriendProfileViewModelTest {
             name = "Push Day",
             startedAt = Instant.parse("2026-10-04T11:00:00Z"),
             completedAt = Instant.parse("2026-10-04T12:00:00Z"),
+            isPrivate = false,
             exercises = emptyList()
         )
     )

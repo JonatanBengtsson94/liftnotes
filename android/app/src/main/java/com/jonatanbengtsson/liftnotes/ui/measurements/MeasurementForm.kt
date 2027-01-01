@@ -20,18 +20,23 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.jonatanbengtsson.liftnotes.data.MeasurementType
+import com.jonatanbengtsson.liftnotes.ui.PrivateSwitch
 import com.jonatanbengtsson.liftnotes.ui.theme.LiftnotesTheme
 
 /** Weight has a row to itself, and the others share one two by two, so the left and right side of a body part meet. */
 private val FIELD_ROWS: List<List<MeasurementType>> =
     listOf(listOf(MeasurementType.Weight)) + (MeasurementType.entries - MeasurementType.Weight).chunked(2)
 
-/** A field for everything that can be measured above a button with [saveText], which stays visible while the fields scroll. */
+/**
+ * A field for everything that can be measured, above a switch to make the measurement private and a button with
+ * [saveText], which stay visible while the fields scroll.
+ */
 @Composable
 internal fun MeasurementForm(
     uiState: EditMeasurementUiState,
     saveText: String,
     onInputChange: (MeasurementType, String) -> Unit,
+    onPrivateChange: (Boolean) -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -58,6 +63,11 @@ internal fun MeasurementForm(
                 }
             }
         }
+        PrivateSwitch(
+            isPrivate = uiState.isPrivate,
+            onPrivateChange = onPrivateChange,
+            modifier = Modifier.padding(start = 24.dp, top = 8.dp, end = 24.dp)
+        )
         Button(
             onClick = onSave,
             enabled = uiState.canSave,
@@ -102,6 +112,7 @@ fun MeasurementFormPreview() {
             ),
             saveText = "Save",
             onInputChange = { _, _ -> },
+            onPrivateChange = {},
             onSave = {}
         )
     }

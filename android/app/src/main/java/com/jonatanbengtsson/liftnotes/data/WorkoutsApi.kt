@@ -5,21 +5,29 @@ import org.json.JSONObject
 import java.time.Instant
 import kotlin.uuid.Uuid
 
-/** A workout as it was logged, with [name] being the name of the template it's logged under. */
+/**
+ * A workout as it was logged, with [name] being the name of the template it's logged under. It's hidden from the
+ * user's friends if it [isPrivate].
+ */
 data class FinishedWorkout(
     val name: String,
     val startedAt: Instant,
     val completedAt: Instant,
+    val isPrivate: Boolean,
     val exercises: List<WorkoutExercise>
 )
 
-/** A completed workout, with [name] being the name of the template it's logged under. */
+/**
+ * A completed workout, with [name] being the name of the template it's logged under. It's hidden from the friends of
+ * the user who logged it if it [isPrivate].
+ */
 data class CompletedWorkout(
     val id: Uuid,
     val templateId: Uuid,
     val name: String,
     val startedAt: Instant,
     val completedAt: Instant,
+    val isPrivate: Boolean,
     val exercises: List<WorkoutExercise>
 )
 
@@ -68,6 +76,7 @@ class HttpWorkoutsApi(private val client: ApiClient) : WorkoutsApi {
             .put("template_id", templateId.toString())
             .put("started_at", workout.startedAt.toString())
             .put("completed_at", workout.completedAt.toString())
+            .put("is_private", workout.isPrivate)
             .put("exercises", JSONArray(workout.exercises.map { exercise ->
                 JSONObject()
                     .put("exercise_id", exercise.exerciseId.toString())
@@ -85,6 +94,7 @@ private fun parseWorkout(json: JSONObject) = CompletedWorkout(
     name = json.getString("template_name"),
     startedAt = parseTimestamp(json.getString("started_at")),
     completedAt = parseTimestamp(json.getString("completed_at")),
+    isPrivate = json.getBoolean("is_private"),
     // Backends up to v0.1.1 list workouts without their exercises.
     exercises = json.optJSONArray("exercises")?.let(::parseExercises).orEmpty()
 )

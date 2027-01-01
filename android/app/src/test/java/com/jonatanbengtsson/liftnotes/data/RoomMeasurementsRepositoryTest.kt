@@ -39,14 +39,15 @@ class RoomMeasurementsRepositoryTest {
     private val dao = FakeMeasurementDao()
     private val repository = RoomMeasurementsRepository(api, dao)
 
-    private val older = Measurement(testId(1), Instant.parse("2026-09-23T06:30:00Z"), mapOf(MeasurementType.Weight to 83100))
+    private val older = Measurement(testId(1), Instant.parse("2026-09-23T06:30:00Z"), isPrivate = false, mapOf(MeasurementType.Weight to 83100))
     private val newer = Measurement(
         testId(2),
         Instant.parse("2026-09-30T06:30:00Z"),
+        isPrivate = true,
         mapOf(MeasurementType.Weight to 82500, MeasurementType.LeftArm to 385)
     )
 
-    private fun Measurement.toEntity() = MeasurementEntity(id, measuredAt, values)
+    private fun Measurement.toEntity() = MeasurementEntity(id, measuredAt, isPrivate, values)
 
     private suspend fun measurements() = repository.measurements.first()
 

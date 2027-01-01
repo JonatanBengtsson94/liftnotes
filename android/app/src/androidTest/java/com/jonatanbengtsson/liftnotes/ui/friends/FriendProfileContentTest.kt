@@ -37,7 +37,7 @@ class FriendProfileContentTest {
     private val pushDay = workout(20, "Push Day", "2026-10-07T12:00:00Z")
     private val legDay = workout(21, "Leg Day", "2026-10-05T12:00:00Z")
 
-    private val weight = Measurement(testId(30), Instant.parse("2026-10-06T12:00:00Z"), mapOf(MeasurementType.Weight to 82_500))
+    private val weight = Measurement(testId(30), Instant.parse("2026-10-06T12:00:00Z"), isPrivate = false, mapOf(MeasurementType.Weight to 82_500))
     private val uiState = FriendProfileUiState(
         workoutsByDay = listOf(pushDay, legDay).byCompletedDay(),
         measurementsByDay = listOf(weight).byMeasuredDay()
@@ -53,6 +53,7 @@ class FriendProfileContentTest {
         name = name,
         startedAt = Instant.parse(completedAt).minusSeconds(3600),
         completedAt = Instant.parse(completedAt),
+        isPrivate = false,
         exercises = emptyList()
     )
 

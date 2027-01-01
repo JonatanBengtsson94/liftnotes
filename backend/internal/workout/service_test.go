@@ -272,6 +272,7 @@ func TestWorkoutService_GetWorkouts(t *testing.T) {
 		t.Fatalf("GetWorkouts returned error: %v", err)
 	}
 
+	filter.ViewerId = wantUserId
 	if !reflect.DeepEqual(gotFilter, filter) {
 		t.Errorf("expected repo to receive %+v, got %+v", filter, gotFilter)
 	}
@@ -342,6 +343,25 @@ func TestWorkoutService_GetWorkout_OnlyOfFriends(t *testing.T) {
 				t.Errorf("expected no workout with the error, got %+v", got)
 			}
 		})
+	}
+}
+
+func TestWorkoutService_GetWorkout_PrivateOnlyForItsUser(t *testing.T) {
+	repo := &mockWorkoutRepository{
+		getWorkoutFunc: func(ctx context.Context, workoutId uuid.UUID) (workout.Workout, error) {
+			return workout.Workout{WorkoutId: workoutId, IsPrivate: true, Template: template.Template{UserId: 2}}, nil
+		},
+	}
+	friendRepo := &mockFriendRepository{
+		areFriendsFunc: func(ctx context.Context, userId uint32, otherId uint32) (bool, error) { return true, nil },
+	}
+	service := workout.NewWorkoutService(repo, friendRepo)
+
+	if got, err := service.GetWorkout(t.Context(), 1, testutil.Id(42)); !errors.Is(err, workout.ErrWorkoutNotFound) || got.WorkoutId != uuid.Nil() {
+		t.Errorf("expected a friend to get ErrWorkoutNotFound, got %+v and %v", got, err)
+	}
+	if got, err := service.GetWorkout(t.Context(), 2, testutil.Id(42)); err != nil || !got.IsPrivate {
+		t.Errorf("expected the user to get their own private workout, got %+v and %v", got, err)
 	}
 }
 

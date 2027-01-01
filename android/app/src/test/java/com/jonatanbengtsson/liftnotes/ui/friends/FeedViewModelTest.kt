@@ -54,7 +54,7 @@ class FeedViewModelTest {
     private val noon = Instant.parse("2026-10-04T12:00:00Z")
     private val morning = Instant.parse("2026-10-04T07:00:00Z")
 
-    private fun entry(id: Int) = FeedEntry.Measured(bob, Measurement(testId(id), morning, mapOf(MeasurementType.Weight to 82_500)))
+    private fun entry(id: Int) = FeedEntry.Measured(bob, Measurement(testId(id), morning, isPrivate = false, mapOf(MeasurementType.Weight to 82_500)))
 
     /** Completes the fetch under way, leaving the next one to wait. */
     private fun finishFetch(result: ApiResult<FeedPage>) {

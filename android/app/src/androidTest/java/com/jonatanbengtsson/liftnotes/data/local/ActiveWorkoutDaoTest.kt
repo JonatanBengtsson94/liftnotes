@@ -23,7 +23,8 @@ class ActiveWorkoutDaoTest {
         startedAt = Instant.parse("2026-10-04T17:00:00Z"),
         name = "Push day",
         workoutId = testId(20),
-        templateId = testId(10)
+        templateId = testId(10),
+        isPrivate = false
     )
     private val squat = ActiveWorkoutExerciseEntity(exerciseId = testId(1), name = "Squat (Barbell)", position = 0)
     private val benchPress = ActiveWorkoutExerciseEntity(exerciseId = testId(2), name = "Bench Press (Barbell)", position = 1)
@@ -66,7 +67,7 @@ class ActiveWorkoutDaoTest {
     fun replacingTheWorkoutLeavesNothingOfTheOldOne() = runTest {
         dao.replaceWorkout(workout, listOf(squat, benchPress), squatSets + benchPressSet)
 
-        val restarted = ActiveWorkoutEntity(startedAt = Instant.parse("2026-10-05T17:00:00Z"), name = "")
+        val restarted = ActiveWorkoutEntity(startedAt = Instant.parse("2026-10-05T17:00:00Z"), name = "", isPrivate = false)
         dao.replaceWorkout(restarted, listOf(squat), listOf(squatSets[0]))
 
         assertEquals(restarted, dao.getWorkout())
@@ -77,7 +78,7 @@ class ActiveWorkoutDaoTest {
     fun anEmptyWorkoutReplacesTheSavedOne() = runTest {
         dao.replaceWorkout(workout, listOf(squat), squatSets)
 
-        val empty = ActiveWorkoutEntity(startedAt = null, name = "")
+        val empty = ActiveWorkoutEntity(startedAt = null, name = "", isPrivate = false)
         dao.replaceWorkout(empty, emptyList(), emptyList())
 
         assertEquals(empty, dao.getWorkout())

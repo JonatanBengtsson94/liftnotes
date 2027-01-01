@@ -198,6 +198,7 @@ class UserContentTest {
         name = name,
         startedAt = Instant.parse("2026-10-05T11:00:00Z"),
         completedAt = Instant.parse("2026-10-05T12:00:00Z"),
+        isPrivate = false,
         exercises = emptyList()
     )
 
@@ -261,7 +262,7 @@ class UserContentTest {
     }
 
     private fun measurement(vararg values: Pair<MeasurementType, Int>) =
-        Measurement(Uuid.random(), Instant.parse("2026-10-05T06:30:00Z"), mapOf(*values))
+        Measurement(Uuid.random(), Instant.parse("2026-10-05T06:30:00Z"), isPrivate = false, mapOf(*values))
 
     @Test
     fun tappingADayShowsItsWorkoutsAndMeasurements() {

@@ -35,10 +35,16 @@ interface WorkoutsRepository {
     suspend fun save(workoutId: Uuid, workout: FinishedWorkout)
 
     /**
-     * Replaces the times and exercises of the completed workout [workoutId] on the device. Its name stays.
-     * Does nothing if there's no such workout.
+     * Replaces the times, exercises and whether it's private of the completed workout [workoutId] on the device.
+     * Its name stays. Does nothing if there's no such workout.
      */
-    suspend fun edit(workoutId: Uuid, startedAt: Instant, completedAt: Instant, exercises: List<WorkoutExercise>)
+    suspend fun edit(
+        workoutId: Uuid,
+        startedAt: Instant,
+        completedAt: Instant,
+        isPrivate: Boolean,
+        exercises: List<WorkoutExercise>
+    )
 
     /** Deletes the workout [workoutId] on the device. Its template stays. */
     suspend fun delete(workoutId: Uuid)
@@ -103,6 +109,7 @@ class ApiWorkoutsRepository(
         workoutId: Uuid,
         startedAt: Instant,
         completedAt: Instant,
+        isPrivate: Boolean,
         exercises: List<WorkoutExercise>
     ): Unit = mutex.withLock {
         val workout = completedWorkouts.first().find { it.id == workoutId } ?: return
@@ -112,7 +119,7 @@ class ApiWorkoutsRepository(
                 workoutId = workoutId,
                 templateId = workout.templateId,
                 templateIsNew = pending?.templateIsNew ?: false,
-                workout = FinishedWorkout(workout.name, startedAt, completedAt, exercises)
+                workout = FinishedWorkout(workout.name, startedAt, completedAt, isPrivate, exercises)
             )
         )
     }
@@ -175,9 +182,9 @@ class ApiWorkoutsRepository(
     }
 
     private fun FinishedWorkout.toCompletedWorkout(workoutId: Uuid, templateId: Uuid) =
-        CompletedWorkout(workoutId, templateId, name, startedAt, completedAt, exercises)
+        CompletedWorkout(workoutId, templateId, name, startedAt, completedAt, isPrivate, exercises)
 
-    private fun CompletedWorkout.toEntity() = WorkoutEntity(id, templateId, name, startedAt, completedAt)
+    private fun CompletedWorkout.toEntity() = WorkoutEntity(id, templateId, name, startedAt, completedAt, isPrivate)
 
     private fun CompletedWorkout.toSetEntities(): List<WorkoutSetEntity> =
         exercises
@@ -214,6 +221,7 @@ internal fun WorkoutWithSets.toCompletedWorkout() = CompletedWorkout(
     name = workout.name,
     startedAt = workout.startedAt,
     completedAt = workout.completedAt,
+    isPrivate = workout.isPrivate,
     exercises = sets.sortedBy { it.position }
         .groupBy { it.exerciseId }
         .map { (exerciseId, sets) ->

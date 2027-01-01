@@ -17,7 +17,8 @@ data class WorkoutEntity(
     /** The template's name when the workout was stored. */
     val name: String,
     @ColumnInfo(name = "started_at") val startedAt: Instant,
-    @ColumnInfo(name = "completed_at") val completedAt: Instant
+    @ColumnInfo(name = "completed_at") val completedAt: Instant,
+    @ColumnInfo(name = "is_private", defaultValue = "0") val isPrivate: Boolean
 )
 
 /** A workout the user deleted on the device that may still be on the server. */

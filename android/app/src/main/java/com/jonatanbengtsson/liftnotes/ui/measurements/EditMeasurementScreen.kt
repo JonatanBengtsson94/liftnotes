@@ -55,6 +55,7 @@ fun EditMeasurementScreen(
     EditMeasurementContent(
         uiState = viewModel.uiState,
         onInputChange = viewModel::updateInput,
+        onPrivateChange = viewModel::updatePrivate,
         onSave = viewModel::save,
         onDelete = viewModel::delete,
         onClose = onClose,
@@ -66,6 +67,7 @@ fun EditMeasurementScreen(
 fun EditMeasurementContent(
     uiState: EditMeasurementUiState,
     onInputChange: (MeasurementType, String) -> Unit,
+    onPrivateChange: (Boolean) -> Unit,
     onSave: () -> Unit,
     onDelete: () -> Unit,
     onClose: () -> Unit,
@@ -107,6 +109,7 @@ fun EditMeasurementContent(
             uiState = uiState,
             saveText = stringResource(R.string.edit_measurement_save),
             onInputChange = onInputChange,
+            onPrivateChange = onPrivateChange,
             onSave = onSave,
             modifier = Modifier.weight(1f)
         )
@@ -164,6 +167,7 @@ fun EditMeasurementContentPreview() {
                 )
             ),
             onInputChange = { _, _ -> },
+            onPrivateChange = {},
             onSave = {},
             onDelete = {},
             onClose = {}

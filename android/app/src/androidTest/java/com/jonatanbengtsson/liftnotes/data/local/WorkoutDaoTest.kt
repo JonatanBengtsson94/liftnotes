@@ -24,7 +24,8 @@ class WorkoutDaoTest {
         templateId = testId(10),
         name = "Push Day",
         startedAt = Instant.parse("2026-09-30T17:00:00Z"),
-        completedAt = Instant.parse("2026-09-30T18:00:00Z")
+        completedAt = Instant.parse("2026-09-30T18:00:00Z"),
+        isPrivate = false
     )
     private val legDay = pushDay.copy(workoutId = testId(21), templateId = testId(11), name = "Leg Day")
     private val pushDaySets = listOf(

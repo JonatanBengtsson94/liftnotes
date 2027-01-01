@@ -45,7 +45,15 @@ class RoomPendingWorkoutsRepository(private val dao: PendingWorkoutDao) : Pendin
 
     override suspend fun add(workout: PendingWorkout) = dao.replaceWorkout(
         workout = with(workout) {
-            PendingWorkoutEntity(workoutId, templateId, templateIsNew, this.workout.name, this.workout.startedAt, this.workout.completedAt)
+            PendingWorkoutEntity(
+                workoutId = workoutId,
+                templateId = templateId,
+                templateIsNew = templateIsNew,
+                name = this.workout.name,
+                startedAt = this.workout.startedAt,
+                completedAt = this.workout.completedAt,
+                isPrivate = this.workout.isPrivate
+            )
         },
         sets = workout.workout.exercises
             .flatMap { exercise -> exercise.sets.map { set -> exercise to set } }
@@ -72,6 +80,7 @@ class RoomPendingWorkoutsRepository(private val dao: PendingWorkoutDao) : Pendin
             name = workout.name,
             startedAt = workout.startedAt,
             completedAt = workout.completedAt,
+            isPrivate = workout.isPrivate,
             exercises = sets.sortedBy { it.position }
                 .groupBy { it.exerciseId }
                 .map { (exerciseId, sets) ->

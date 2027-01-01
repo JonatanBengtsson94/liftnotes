@@ -65,6 +65,7 @@ class ApiWorkoutsRepositoryTest {
         name = "Push Day",
         startedAt = Instant.parse("2026-10-04T17:00:00Z"),
         completedAt = Instant.parse("2026-10-04T18:00:00Z"),
+        isPrivate = false,
         exercises = listOf(
             WorkoutExercise(testId(1), "Squat (Barbell)", listOf(WorkoutSet(5, 100000), WorkoutSet(3, 110000))),
             WorkoutExercise(testId(2), "Bench Press (Barbell)", listOf(WorkoutSet(8, 60000)))
@@ -79,6 +80,7 @@ class ApiWorkoutsRepositoryTest {
         name = "Push Day",
         startedAt = workout.startedAt.minus(Duration.ofDays(daysAgo)),
         completedAt = workout.completedAt.minus(Duration.ofDays(daysAgo)),
+        isPrivate = false,
         exercises = workout.exercises
     )
 
@@ -313,13 +315,13 @@ class ApiWorkoutsRepositoryTest {
     private val lighter = listOf(WorkoutExercise(testId(1), "Squat (Barbell)", listOf(WorkoutSet(5, 90000))))
 
     @Test
-    fun `an edited workout gets the new end and exercises at once and is sent under its template`() = runTest {
+    fun `an edited workout gets the new end, privacy and exercises at once and is sent under its template`() = runTest {
         workoutsApi.workouts = ApiResult.Success(listOf(onServer(30, daysAgo = 1)))
         repository.refresh()
 
         val stored = onServer(30, daysAgo = 1)
-        val edited = stored.copy(completedAt = stored.completedAt.minusSeconds(600), exercises = lighter)
-        repository.edit(testId(30), edited.startedAt, edited.completedAt, lighter)
+        val edited = stored.copy(completedAt = stored.completedAt.minusSeconds(600), isPrivate = true, exercises = lighter)
+        repository.edit(testId(30), edited.startedAt, edited.completedAt, isPrivate = true, lighter)
 
         assertEquals(listOf(edited), repository.completedWorkouts.first())
         assertEquals(1, repository.pendingCount.first())
@@ -336,14 +338,14 @@ class ApiWorkoutsRepositoryTest {
         repository.save(testId(20), legDay)
         val saved = pending().single()
 
-        repository.edit(testId(20), workout.startedAt, workout.completedAt, lighter)
+        repository.edit(testId(20), workout.startedAt, workout.completedAt, isPrivate = false, lighter)
 
         assertEquals(listOf(saved.copy(workout = legDay.copy(exercises = lighter))), pending())
     }
 
     @Test
     fun `editing a workout that doesn't exist does nothing`() = runTest {
-        repository.edit(testId(30), workout.startedAt, workout.completedAt, lighter)
+        repository.edit(testId(30), workout.startedAt, workout.completedAt, isPrivate = false, lighter)
 
         assertEquals(emptyList<PendingWorkout>(), pending())
     }
@@ -351,7 +353,7 @@ class ApiWorkoutsRepositoryTest {
     @Test
     fun `a workout edited while it's being sent is sent again`() = runTest {
         repository.save(testId(20), workout)
-        workoutsApi.onPut = { repository.edit(testId(20), workout.startedAt, workout.completedAt, lighter) }
+        workoutsApi.onPut = { repository.edit(testId(20), workout.startedAt, workout.completedAt, isPrivate = false, lighter) }
 
         repository.send()
 

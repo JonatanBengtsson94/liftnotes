@@ -5,10 +5,16 @@
 ### Added
 - A workout can be saved without a name. When you save it you can still name it, which makes it a template, or save it without one. It's then called "Unnamed workout" in your history and your friends' feeds.
 - Saving a workout under the name of a template it wasn't started from asks first, as the template gets the workout's exercises.
+- A switch to make a workout or measurement private, which hides it from your friends. You can set it when logging and change it by editing. Private ones have a lock, and everything is shared unless you choose otherwise.
+- API: workouts and measurements have `is_private`. Friends' private ones are left out of `GET /workouts` and `GET /measurements`, and get 404 Not Found from `GET /workouts/{workoutId}`.
 
 ### Changed
 - The button to add a friend is below your friends, and as wide as the one to add an exercise.
 - Removing an exercise while logging a workout only asks first if you have completed any of its sets.
+- API: `PUT /workouts/{workoutId}` and `PUT /measurements/{measurementId}` need `is_private`. Without it they get 400 Bad Request.
+
+### Upgrading
+1. Update the backend before the app, as the old backend shows what you make private to your friends. Then update the app right after. Until then an older version can't send workouts and measurements, and says that syncing went wrong. They stay on the device and are sent once it's updated.
 
 ## 0.6.0 - 2026-12-28
 

@@ -14,7 +14,7 @@ An easy way to keep track of progression in the gym. Liftnotes is an Android app
 - **Log workouts** from scratch or from a template, with the sets, weights and reps from last time already filled in.
 - **See your progress** in each exercise's history, with your heaviest weight for every number of reps. The app tells you when you beat a record.
 - **Track your body** by logging your weight and measurements.
-- **Follow your friends** in a feed of their workouts and measurements.
+- **Follow your friends** in a feed of their workouts and measurements. What you make private, they don't see.
 - **Use it without a connection.** Only friends need one. The rest is saved on the phone and synced later.
 
 ## Try it

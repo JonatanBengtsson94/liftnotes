@@ -24,6 +24,7 @@ class EditMeasurementViewModelTest {
     private val saved = Measurement(
         id = testId(1),
         measuredAt = Instant.parse("2026-09-30T06:30:00Z"),
+        isPrivate = false,
         values = mapOf(MeasurementType.Weight to 82500, MeasurementType.LeftArm to 385)
     )
     private val repository = FakeMeasurementsRepository()
@@ -72,6 +73,43 @@ class EditMeasurementViewModelTest {
             repository.saves.map { it.values }
         )
         assertEquals(2, repository.saves.map { it.id }.distinct().size)
+    }
+
+    @Test
+    fun `a private measurement is saved as private, and the next one isn't`() {
+        val viewModel = newMeasurement()
+        repository.saveDone.complete(Unit)
+        viewModel.updateInput(MeasurementType.Weight, "82.5")
+        viewModel.updatePrivate(true)
+
+        viewModel.save()
+        viewModel.startNew()
+
+        assertTrue(repository.saves.single().isPrivate)
+        assertFalse(viewModel.uiState.isPrivate)
+    }
+
+    @Test
+    fun `making a saved measurement private is a change that's saved`() {
+        val viewModel = savedMeasurement()
+        viewModel.updatePrivate(true)
+        assertTrue(viewModel.uiState.hasChanges)
+
+        viewModel.save()
+
+        assertEquals(listOf(saved.copy(isPrivate = true)), repository.saves)
+    }
+
+    @Test
+    fun `a private measurement stays private when something else is edited`() {
+        repository.measurements.value = listOf(saved.copy(isPrivate = true))
+        val viewModel = EditMeasurementViewModel(saved.id, repository, clock)
+        assertFalse(viewModel.uiState.hasChanges)
+        viewModel.updateInput(MeasurementType.LeftArm, "")
+
+        viewModel.save()
+
+        assertTrue(repository.saves.single().isPrivate)
     }
 
     @Test

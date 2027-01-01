@@ -45,7 +45,9 @@ class HttpMeasurementsApi(private val client: ApiClient) : MeasurementsApi {
     }
 
     override suspend fun putMeasurement(measurement: Measurement): ApiResult<Unit> {
-        val body = measurement.values.toJson().put("measured_at", measurement.measuredAt.toString())
+        val body = measurement.values.toJson()
+            .put("measured_at", measurement.measuredAt.toString())
+            .put("is_private", measurement.isPrivate)
         return client.send("PUT", "/measurements/${measurement.id}", body) {}
     }
 
@@ -56,5 +58,6 @@ class HttpMeasurementsApi(private val client: ApiClient) : MeasurementsApi {
 private fun parseMeasurement(json: JSONObject) = Measurement(
     id = Uuid.parse(json.getString("measurement_id")),
     measuredAt = parseTimestamp(json.getString("measured_at")),
+    isPrivate = json.getBoolean("is_private"),
     values = json.toMeasurementValues()
 )

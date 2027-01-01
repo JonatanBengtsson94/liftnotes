@@ -33,6 +33,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
@@ -107,6 +108,10 @@ class WorkoutContentTest {
                     onRepsChange = { id, index, reps ->
                         setEvents += "reps $id $index $reps"
                         updateSet(id, index) { it.copy(reps = reps) }
+                    },
+                    onPrivateChange = {
+                        setEvents += "private $it"
+                        state = state.copy(isPrivate = it)
                     },
                     onSave = { setEvents += "save" },
                     onDiscard = { setEvents += "discard" },
@@ -621,6 +626,16 @@ class WorkoutContentTest {
         openExercisePicker()
 
         composeRule.onNodeWithText(benchPress.name).assertIsDisplayed()
+    }
+
+    @Test
+    fun theWorkoutCanBeMadePrivate() {
+        setContent(WorkoutUiState(workoutExercises = listOf(WorkoutExerciseEntry(squat))))
+
+        composeRule.onNodeWithText(str(R.string.private_title)).performScrollTo().assertIsOff().performClick()
+
+        composeRule.onNodeWithText(str(R.string.private_title)).assertIsOn()
+        assertEquals(listOf("private true"), setEvents)
     }
 
     @Test

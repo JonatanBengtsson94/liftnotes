@@ -18,7 +18,8 @@ data class PendingWorkoutEntity(
     @ColumnInfo(name = "template_is_new") val templateIsNew: Boolean,
     val name: String,
     @ColumnInfo(name = "started_at") val startedAt: Instant,
-    @ColumnInfo(name = "completed_at") val completedAt: Instant
+    @ColumnInfo(name = "completed_at") val completedAt: Instant,
+    @ColumnInfo(name = "is_private", defaultValue = "0") val isPrivate: Boolean
 )
 
 @Entity(

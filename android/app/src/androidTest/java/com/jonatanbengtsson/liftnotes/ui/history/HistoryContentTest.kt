@@ -1,8 +1,11 @@
 package com.jonatanbengtsson.liftnotes.ui.history
 
+import androidx.compose.ui.test.assertContentDescriptionContains
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -36,6 +39,7 @@ class HistoryContentTest {
         name = "Leg Day",
         startedAt = Instant.parse("2024-05-09T09:00:00Z"),
         completedAt = Instant.parse("2024-05-09T10:02:03Z"),
+        isPrivate = false,
         exercises = emptyList()
     )
     private val pushDay = CompletedWorkout(
@@ -44,6 +48,7 @@ class HistoryContentTest {
         name = "Push Day",
         startedAt = Instant.parse("2024-05-08T09:00:00Z"),
         completedAt = Instant.parse("2024-05-08T09:45:00Z"),
+        isPrivate = false,
         exercises = listOf(
             WorkoutExercise(testId(1), "Bench Press", listOf(WorkoutSet(8, 60_000))),
             WorkoutExercise(testId(2), "Dips", listOf(WorkoutSet(12, 0)))
@@ -70,6 +75,15 @@ class HistoryContentTest {
         val pushDayTop = composeRule.onNodeWithText("Push Day").getUnclippedBoundsInRoot().top
         assertTrue(legDayTop < pushDayTop)
         composeRule.onNodeWithText(emptyText).assertDoesNotExist()
+    }
+
+    @Test
+    fun onlyPrivateWorkoutsHaveALock() {
+        setContent(HistoryUiState(workouts = listOf(legDay.copy(isPrivate = true), pushDay)))
+
+        val isPrivate = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.private_title)
+        composeRule.onNodeWithText("Leg Day").assertContentDescriptionContains(isPrivate)
+        composeRule.onAllNodesWithContentDescription(isPrivate).assertCountEquals(1)
     }
 
     @Test

@@ -16,7 +16,8 @@ data class ActiveWorkoutEntity(
     @ColumnInfo(name = "started_at") val startedAt: Instant?,
     val name: String,
     @ColumnInfo(name = "workout_id") val workoutId: Uuid? = null,
-    @ColumnInfo(name = "template_id") val templateId: Uuid? = null
+    @ColumnInfo(name = "template_id") val templateId: Uuid? = null,
+    @ColumnInfo(name = "is_private", defaultValue = "0") val isPrivate: Boolean
 )
 
 @Entity(tableName = "active_workout_exercise")

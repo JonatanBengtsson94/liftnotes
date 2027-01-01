@@ -180,7 +180,7 @@ class WorkoutScreenTest {
         val completedAt = Instant.parse("2026-10-04T12:00:00Z")
         val oldSquats = WorkoutExercise(squat.id, squat.name, listOf(WorkoutSet(reps = 3, weightGrams = 100_000)))
         runBlocking {
-            workoutsRepository.save(testId(20), FinishedWorkout("Leg day", completedAt.minusSeconds(3600), completedAt, listOf(oldSquats)))
+            workoutsRepository.save(testId(20), FinishedWorkout("Leg day", completedAt.minusSeconds(3600), completedAt, isPrivate = false, listOf(oldSquats)))
         }
         // An added exercise gets the sets of the last workout with it once the view model has read that from Room.
         composeRule.waitUntil {

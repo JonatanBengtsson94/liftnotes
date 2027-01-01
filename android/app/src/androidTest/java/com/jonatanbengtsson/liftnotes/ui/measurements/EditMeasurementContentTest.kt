@@ -8,6 +8,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -41,6 +43,7 @@ class EditMeasurementContentTest {
                 EditMeasurementContent(
                     uiState = uiState,
                     onInputChange = { type, text -> uiState = uiState.copy(inputs = uiState.inputs + (type to text)) },
+                    onPrivateChange = { uiState = uiState.copy(isPrivate = it) },
                     onSave = { saves++ },
                     onDelete = { deletions++ },
                     onClose = { closes++ }
@@ -64,6 +67,20 @@ class EditMeasurementContentTest {
             assertEquals(MeasurementType.entries.associateWith { "42" }, uiState.inputs)
             assertEquals(1, saves)
         }
+    }
+
+    @Test
+    fun itCanBeMadePrivateAndSharedAgain() {
+        setContent()
+        val switch = composeRule.onNodeWithText(str(R.string.private_title)).assertIsOff()
+
+        switch.performClick()
+        switch.assertIsOn()
+        assertEquals(true, uiState.isPrivate)
+
+        switch.performClick()
+        switch.assertIsOff()
+        assertEquals(false, uiState.isPrivate)
     }
 
     @Test

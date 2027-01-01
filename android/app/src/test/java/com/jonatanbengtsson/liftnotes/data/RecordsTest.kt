@@ -10,7 +10,7 @@ class RecordsTest {
     private val benchPress = testId(2)
 
     private fun workout(vararg exercises: WorkoutExercise) =
-        CompletedWorkout(testId(20), testId(10), "Leg day", Instant.EPOCH, Instant.EPOCH, exercises.toList())
+        CompletedWorkout(testId(20), testId(10), "Leg day", Instant.EPOCH, Instant.EPOCH, isPrivate = false, exercises.toList())
 
     private fun squats(vararg sets: WorkoutSet) = WorkoutExercise(squat, "Squat", sets.toList())
 

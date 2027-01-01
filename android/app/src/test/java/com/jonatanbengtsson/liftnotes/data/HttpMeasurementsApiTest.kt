@@ -19,11 +19,13 @@ class HttpMeasurementsApiTest {
     private val measurement = Measurement(
         id = Uuid.parse("0199a5e0-7c1a-7b3e-9f2d-3a8c4e6b1d31"),
         measuredAt = Instant.parse("2026-09-30T06:30:00Z"),
+        isPrivate = true,
         values = mapOf(MeasurementType.Weight to 82500, MeasurementType.LeftArm to 385)
     )
     private val olderMeasurement = Measurement(
         id = Uuid.parse("0199a5e0-7c1a-7b3e-9f2d-3a8c4e6b1d30"),
         measuredAt = Instant.parse("2026-09-23T06:30:00Z"),
+        isPrivate = false,
         values = mapOf(MeasurementType.Weight to 83100)
     )
 

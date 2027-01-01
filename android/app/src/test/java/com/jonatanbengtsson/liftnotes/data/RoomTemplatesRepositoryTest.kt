@@ -111,7 +111,7 @@ class RoomTemplatesRepositoryTest {
         workoutId,
         templateId,
         templateIsNew,
-        FinishedWorkout(name, completedAt.minusSeconds(3600), completedAt, listOf(squat))
+        FinishedWorkout(name, completedAt.minusSeconds(3600), completedAt, isPrivate = false, listOf(squat))
     )
 
     private fun PendingWorkout.asLatest() =
@@ -241,7 +241,7 @@ class RoomTemplatesRepositoryTest {
     @Test
     fun `a template's latest workout edited to end before another one gives way to it`() = runTest {
         repository.refresh()
-        val other = WorkoutEntity(testId(19), pushDay.id, "Push Day", Instant.parse("2026-09-30T16:00:00Z"), Instant.parse("2026-09-30T17:30:00Z"))
+        val other = WorkoutEntity(testId(19), pushDay.id, "Push Day", Instant.parse("2026-09-30T16:00:00Z"), Instant.parse("2026-09-30T17:30:00Z"), isPrivate = false)
         workoutDao.replaceWorkouts(listOf(other), listOf(WorkoutSetEntity(testId(19), 0, squat.exerciseId, squat.name, 5, 100000)))
 
         pendingWorkoutsRepository.add(pendingWorkout(testId(20), pushDay.id, "Push Day", Instant.parse("2026-09-30T17:15:00Z")))
@@ -254,7 +254,7 @@ class RoomTemplatesRepositoryTest {
     fun `when a template's latest workout is deleted the one before it takes its place`() = runTest {
         repository.refresh()
         fun stored(id: Int, completedAt: String) =
-            WorkoutEntity(testId(id), pushDay.id, "Push Day", Instant.parse(completedAt).minusSeconds(3600), Instant.parse(completedAt))
+            WorkoutEntity(testId(id), pushDay.id, "Push Day", Instant.parse(completedAt).minusSeconds(3600), Instant.parse(completedAt), isPrivate = false)
         val before = stored(19, "2026-09-20T18:00:00Z")
         workoutDao.replaceWorkouts(
             listOf(stored(20, "2026-09-30T18:00:00Z"), before, stored(18, "2026-09-10T18:00:00Z")),
@@ -313,7 +313,7 @@ class RoomTemplatesRepositoryTest {
         }
         val syncRepository = DefaultSyncRepository(workoutsRepository, templatesRepository, exercisesRepository, FakeMeasurementsRepository())
         templatesRepository.refresh()
-        val chestDay = FinishedWorkout("Chest Day", Instant.parse("2026-10-04T17:00:00Z"), Instant.parse("2026-10-04T18:00:00Z"), listOf(squat))
+        val chestDay = FinishedWorkout("Chest Day", Instant.parse("2026-10-04T17:00:00Z"), Instant.parse("2026-10-04T18:00:00Z"), isPrivate = false, listOf(squat))
 
         workoutsRepository.save(testId(30), chestDay)
 

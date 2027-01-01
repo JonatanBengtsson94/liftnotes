@@ -13,6 +13,7 @@ import kotlin.uuid.Uuid
 data class MeasurementEntity(
     @PrimaryKey @ColumnInfo(name = "measurement_id") val measurementId: Uuid,
     @ColumnInfo(name = "measured_at") val measuredAt: Instant,
+    @ColumnInfo(name = "is_private", defaultValue = "0") val isPrivate: Boolean,
     /** In grams or millimeters depending on the type. */
     @ColumnInfo(name = "measured_values") val values: Map<MeasurementType, Int>
 )

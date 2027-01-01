@@ -24,17 +24,19 @@ func NewPostgresMeasurementRepository(db *pgxpool.Pool) *PostgresMeasurementRepo
 func (r *PostgresMeasurementRepository) GetMeasurements(ctx context.Context, filter listing.Filter) ([]Measurement, error) {
 	// A LIMIT of NULL is none.
 	query := `
-		SELECT measurement_id, user_id, measured_at,
+		SELECT measurement_id, user_id, measured_at, is_private,
 			weight_grams, shoulders_millimeters, chest_millimeters, waist_millimeters,
 			hips_millimeters, left_arm_millimeters, right_arm_millimeters, left_forearm_millimeters,
 			right_forearm_millimeters, left_thigh_millimeters, right_thigh_millimeters,
 			left_calf_millimeters, right_calf_millimeters
 		FROM measurements
-		WHERE user_id = ANY($1) AND ($2::timestamp IS NULL OR measured_at <= $2)
+		WHERE user_id = ANY($1)
+			AND ($2::timestamp IS NULL OR measured_at <= $2)
+			AND (NOT is_private OR user_id = $4)
 		ORDER BY measured_at DESC, measurement_id DESC
 		LIMIT $3
 	`
-	rows, err := r.db.Query(ctx, query, filter.UserIds, filter.Until, filter.Limit)
+	rows, err := r.db.Query(ctx, query, filter.UserIds, filter.Until, filter.Limit, filter.ViewerId)
 	if err != nil {
 		return nil, fmt.Errorf("Get measurements failed: %w", err)
 	}
@@ -47,6 +49,7 @@ func (r *PostgresMeasurementRepository) GetMeasurements(ctx context.Context, fil
 			&m.MeasurementId,
 			&m.UserId,
 			&m.MeasuredAt,
+			&m.IsPrivate,
 			&m.Values.WeightGrams,
 			&m.Values.ShouldersMillimeters,
 			&m.Values.ChestMillimeters,
@@ -78,15 +81,16 @@ func (r *PostgresMeasurementRepository) PutMeasurement(ctx context.Context, user
 	// Returns no row when the measurement belongs to another user.
 	query := `
 		INSERT INTO measurements (
-			measurement_id, user_id, measured_at,
+			measurement_id, user_id, measured_at, is_private,
 			weight_grams, shoulders_millimeters, chest_millimeters, waist_millimeters,
 			hips_millimeters, left_arm_millimeters, right_arm_millimeters, left_forearm_millimeters,
 			right_forearm_millimeters, left_thigh_millimeters, right_thigh_millimeters,
 			left_calf_millimeters, right_calf_millimeters
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
 		ON CONFLICT (measurement_id) DO UPDATE SET
 			measured_at = EXCLUDED.measured_at,
+			is_private = EXCLUDED.is_private,
 			weight_grams = EXCLUDED.weight_grams,
 			shoulders_millimeters = EXCLUDED.shoulders_millimeters,
 			chest_millimeters = EXCLUDED.chest_millimeters,
@@ -109,6 +113,7 @@ func (r *PostgresMeasurementRepository) PutMeasurement(ctx context.Context, user
 		userId,
 		// The column has no time zone, and pgx would store the time as it reads in the one it's in.
 		measurement.MeasuredAt.UTC(),
+		measurement.IsPrivate,
 		measurement.Values.WeightGrams,
 		measurement.Values.ShouldersMillimeters,
 		measurement.Values.ChestMillimeters,

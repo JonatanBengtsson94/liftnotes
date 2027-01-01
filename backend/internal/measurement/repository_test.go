@@ -67,7 +67,7 @@ func mustPut(t *testing.T, repo *measurement.PostgresMeasurementRepository, user
 // assertMeasurements checks that the user's measurements are want, whose UserId doesn't have to be set.
 func assertMeasurements(t *testing.T, repo *measurement.PostgresMeasurementRepository, userId uint32, want ...measurement.Measurement) {
 	t.Helper()
-	got, err := repo.GetMeasurements(t.Context(), listing.Filter{UserIds: []uint32{userId}})
+	got, err := repo.GetMeasurements(t.Context(), listing.Filter{ViewerId: userId, UserIds: []uint32{userId}})
 	if err != nil {
 		t.Fatalf("GetMeasurements returned error: %v", err)
 	}
@@ -153,6 +153,35 @@ func TestMeasurementRepository_GetMeasurements_Filter(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestMeasurementRepository_GetMeasurements_PrivateOnlyForTheirUser(t *testing.T) {
+	repo := newRepo(t)
+	shared, private := weighIn(1, 16, 63000), weighIn(2, 23, 62800)
+	private.IsPrivate = true
+	mustPut(t, repo, aliceId, shared)
+	mustPut(t, repo, aliceId, private)
+
+	assertMeasurements(t, repo, aliceId, private, shared)
+
+	// The private one doesn't take up the limit.
+	got, err := repo.GetMeasurements(t.Context(), listing.Filter{ViewerId: bobId, UserIds: []uint32{aliceId, bobId}, Limit: new(1)})
+	if err != nil {
+		t.Fatalf("GetMeasurements returned error: %v", err)
+	}
+	if len(got) != 1 || got[0].MeasurementId != shared.MeasurementId {
+		t.Errorf("expected bob to get only alice's shared measurement, got %+v", got)
+	}
+
+	private.IsPrivate = false
+	mustPut(t, repo, aliceId, private)
+	got, err = repo.GetMeasurements(t.Context(), listing.Filter{ViewerId: bobId, UserIds: []uint32{aliceId}})
+	if err != nil {
+		t.Fatalf("GetMeasurements returned error: %v", err)
+	}
+	if len(got) != 2 {
+		t.Errorf("expected bob to get both once neither is private, got %+v", got)
 	}
 }
 

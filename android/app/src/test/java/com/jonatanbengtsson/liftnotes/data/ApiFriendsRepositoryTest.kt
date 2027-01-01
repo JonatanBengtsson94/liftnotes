@@ -67,13 +67,14 @@ class ApiFriendsRepositoryTest {
         override suspend fun deleteMeasurement(measurementId: Uuid) = ApiResult.ServerError
     }
 
-    private val weight = Measurement(testId(30), Instant.parse("2026-10-04T06:30:00Z"), mapOf(MeasurementType.Weight to 82_500))
+    private val weight = Measurement(testId(30), Instant.parse("2026-10-04T06:30:00Z"), isPrivate = false, mapOf(MeasurementType.Weight to 82_500))
     private val pushDay = CompletedWorkout(
         id = testId(20),
         templateId = testId(10),
         name = "Push Day",
         startedAt = Instant.parse("2026-10-04T17:00:00Z"),
         completedAt = Instant.parse("2026-10-04T18:00:00Z"),
+        isPrivate = false,
         exercises = emptyList()
     )
 

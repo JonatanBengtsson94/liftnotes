@@ -40,6 +40,7 @@ class WorkoutDetailsContentTest {
         name = "Push Day",
         startedAt = Instant.parse("2024-05-08T09:00:00Z"),
         completedAt = Instant.parse("2024-05-08T10:02:03Z"),
+        isPrivate = false,
         exercises = listOf(
             WorkoutExercise(testId(1), "Bench Press", listOf(WorkoutSet(reps = 8, weightGrams = 62_500))),
             WorkoutExercise(testId(2), "Dips", listOf(WorkoutSet(reps = 12, weightGrams = 0)))

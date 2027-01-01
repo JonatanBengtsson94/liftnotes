@@ -60,7 +60,8 @@ class RoomActiveWorkoutRepositoryTest {
             WorkoutExerciseEntry(benchPress, listOf(SetEntry()))
         ),
         workoutId = testId(20),
-        templateId = testId(10)
+        templateId = testId(10),
+        isPrivate = true
     )
 
     private val dao = FakeActiveWorkoutDao()
@@ -115,7 +116,7 @@ class RoomActiveWorkoutRepositoryTest {
         runCurrent()
 
         assertEquals(
-            ActiveWorkoutEntity(startedAt = startedAt, name = "Push day", workoutId = testId(20), templateId = testId(10)),
+            ActiveWorkoutEntity(startedAt = startedAt, name = "Push day", workoutId = testId(20), templateId = testId(10), isPrivate = true),
             dao.workout
         )
         assertEquals(
@@ -167,7 +168,7 @@ class RoomActiveWorkoutRepositoryTest {
         repository.update { ActiveWorkout() }
         runCurrent()
 
-        assertEquals(ActiveWorkoutEntity(startedAt = null, name = ""), dao.workout)
+        assertEquals(ActiveWorkoutEntity(startedAt = null, name = "", isPrivate = false), dao.workout)
         assertEquals(emptyList<ActiveWorkoutExerciseEntity>(), dao.exercises)
     }
 }

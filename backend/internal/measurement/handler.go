@@ -47,6 +47,7 @@ type MeasurementResponse struct {
 	MeasurementId uuid.UUID `json:"measurement_id"`
 	UserId        uint32    `json:"user_id"`
 	MeasuredAt    time.Time `json:"measured_at"`
+	IsPrivate     bool      `json:"is_private"`
 	measurementValues
 }
 
@@ -54,8 +55,10 @@ type MeasurementsResponse struct {
 	Measurements []MeasurementResponse `json:"measurements"`
 }
 
+// putMeasurementRequest's IsPrivate is nil when it's left out.
 type putMeasurementRequest struct {
 	MeasuredAt time.Time `json:"measured_at"`
+	IsPrivate  *bool     `json:"is_private"`
 	measurementValues
 }
 
@@ -64,14 +67,15 @@ func toMeasurementResponse(m Measurement) MeasurementResponse {
 		MeasurementId:     m.MeasurementId,
 		UserId:            m.UserId,
 		MeasuredAt:        m.MeasuredAt,
+		IsPrivate:         m.IsPrivate,
 		measurementValues: measurementValues(m.Values),
 	}
 }
 
 // GetMeasurements lists measurements, newest first. The query parameters are those of
 // listing.ParseFilter: user_id says whose, which can be the user's own and their friends', and until
-// compares with measured_at. Asking for the measurements of someone who isn't a friend is 403 Forbidden,
-// whether or not they exist.
+// compares with measured_at. Friends' private measurements are left out. Asking for the measurements of
+// someone who isn't a friend is 403 Forbidden, whether or not they exist.
 func (h *MeasurementHandler) GetMeasurements(w http.ResponseWriter, r *http.Request) {
 	userId, ok := identity.RequireUserId(w, r)
 	if !ok {
@@ -119,8 +123,9 @@ func writeMeasurementError(w http.ResponseWriter, err error) {
 
 // PutMeasurement makes the user's measurement with the measurement_id in the path match the body, so
 // sending the same body again changes nothing. A measurement that doesn't exist yet is created and gets
-// 201 Created; an existing one has its time and values replaced and gets 200 OK. A value left out of the
-// body wasn't measured. A measurement_id belonging to another user's measurement is 409 Conflict.
+// 201 Created; an existing one has its time, privacy and values replaced and gets 200 OK. A value left
+// out of the body wasn't measured. Leaving out is_private is 400 Bad Request. A measurement_id belonging
+// to another user's measurement is 409 Conflict.
 func (h *MeasurementHandler) PutMeasurement(w http.ResponseWriter, r *http.Request) {
 	userId, ok := identity.RequireUserId(w, r)
 	if !ok {
@@ -138,10 +143,16 @@ func (h *MeasurementHandler) PutMeasurement(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
+	if req.IsPrivate == nil {
+		http.Error(w, "is_private is required", http.StatusBadRequest)
+		return
+	}
+
 	measurement := Measurement{
 		MeasurementId: measurementId,
 		UserId:        userId,
 		MeasuredAt:    req.MeasuredAt,
+		IsPrivate:     *req.IsPrivate,
 		Values:        Values(req.measurementValues),
 	}
 	created, err := h.service.PutMeasurement(r.Context(), userId, measurement)

@@ -45,6 +45,7 @@ import com.jonatanbengtsson.liftnotes.data.Exercise
 import com.jonatanbengtsson.liftnotes.data.SetEntry
 import com.jonatanbengtsson.liftnotes.data.WorkoutExerciseEntry
 import com.jonatanbengtsson.liftnotes.ui.DiscardChangesDialog
+import com.jonatanbengtsson.liftnotes.ui.PrivateSwitch
 import com.jonatanbengtsson.liftnotes.ui.SecondaryText
 import com.jonatanbengtsson.liftnotes.ui.theme.LiftnotesTheme
 import java.time.Duration
@@ -81,6 +82,7 @@ fun EditWorkoutScreen(
         onRemoveSet = viewModel::removeSet,
         onWeightChange = viewModel::updateWeight,
         onRepsChange = viewModel::updateReps,
+        onPrivateChange = viewModel::updatePrivate,
         onSave = viewModel::save,
         onClose = onClose,
         onExerciseClick = onExerciseClick,
@@ -103,6 +105,7 @@ fun EditWorkoutContent(
     onRemoveSet: (exerciseId: Uuid, setIndex: Int) -> Unit,
     onWeightChange: (exerciseId: Uuid, setIndex: Int, weightKg: String) -> Unit,
     onRepsChange: (exerciseId: Uuid, setIndex: Int, reps: String) -> Unit,
+    onPrivateChange: (Boolean) -> Unit,
     onSave: () -> Unit,
     onClose: () -> Unit,
     onExerciseClick: (exerciseId: Uuid) -> Unit,
@@ -181,6 +184,7 @@ fun EditWorkoutContent(
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PrivateSwitch(isPrivate = uiState.isPrivate, onPrivateChange = onPrivateChange)
                     Button(onClick = onSave, enabled = !uiState.isSaving, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.edit_workout_save))
                     }
@@ -308,6 +312,7 @@ fun EditWorkoutContentPreview() {
             onRemoveSet = { _, _ -> },
             onWeightChange = { _, _, _ -> },
             onRepsChange = { _, _, _ -> },
+            onPrivateChange = {},
             onSave = {},
             onClose = {},
             onExerciseClick = {}

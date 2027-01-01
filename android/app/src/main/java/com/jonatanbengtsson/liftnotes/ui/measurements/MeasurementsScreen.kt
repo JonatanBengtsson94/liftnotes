@@ -46,6 +46,7 @@ fun MeasurementsScreen(
         uiState = viewModel.uiState,
         newMeasurement = newMeasurementViewModel.uiState,
         onInputChange = newMeasurementViewModel::updateInput,
+        onPrivateChange = newMeasurementViewModel::updatePrivate,
         onSave = newMeasurementViewModel::save,
         onStartNew = newMeasurementViewModel::startNew,
         onMeasurementClick = onMeasurementClick,
@@ -59,6 +60,7 @@ fun MeasurementsContent(
     uiState: MeasurementsUiState,
     newMeasurement: EditMeasurementUiState,
     onInputChange: (MeasurementType, String) -> Unit,
+    onPrivateChange: (Boolean) -> Unit,
     onSave: () -> Unit,
     onStartNew: () -> Unit,
     onMeasurementClick: (measurementId: Uuid) -> Unit,
@@ -86,6 +88,7 @@ fun MeasurementsContent(
                 uiState = newMeasurement,
                 saveText = stringResource(R.string.measurements_save),
                 onInputChange = onInputChange,
+                onPrivateChange = onPrivateChange,
                 onSave = onSave,
                 modifier = Modifier.weight(1f)
             )
@@ -128,6 +131,7 @@ fun MeasurementsContentPreview() {
             uiState = MeasurementsUiState(emptyList()),
             newMeasurement = EditMeasurementUiState(inputs = mapOf(MeasurementType.Weight to "82.5")),
             onInputChange = { _, _ -> },
+            onPrivateChange = {},
             onSave = {},
             onStartNew = {},
             onMeasurementClick = {}
@@ -144,11 +148,13 @@ fun MeasurementListPreview() {
                 Measurement(
                     id = Uuid.fromLongs(0, 2),
                     measuredAt = Instant.parse("2026-10-09T06:30:00Z"),
+                    isPrivate = false,
                     values = MeasurementType.entries.associateWith { if (it == MeasurementType.Weight) 82500 else 385 }
                 ),
                 Measurement(
                     id = Uuid.fromLongs(0, 1),
                     measuredAt = Instant.parse("2026-10-02T06:30:00Z"),
+                    isPrivate = false,
                     values = mapOf(MeasurementType.Weight to 83100)
                 )
             ),

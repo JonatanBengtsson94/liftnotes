@@ -37,6 +37,7 @@ import com.jonatanbengtsson.liftnotes.data.CompletedWorkout
 import com.jonatanbengtsson.liftnotes.data.WorkoutExercise
 import com.jonatanbengtsson.liftnotes.data.WorkoutSet
 import com.jonatanbengtsson.liftnotes.ui.ConfirmationDialog
+import com.jonatanbengtsson.liftnotes.ui.EntryTitle
 import com.jonatanbengtsson.liftnotes.ui.SecondaryText
 import com.jonatanbengtsson.liftnotes.ui.theme.LiftnotesTheme
 import com.jonatanbengtsson.liftnotes.ui.workout.formatElapsed
@@ -165,7 +166,7 @@ private fun WorkoutSummary(workout: CompletedWorkout) {
     // Follows the device's 12 or 24-hour setting, which DateTimeFormatter doesn't.
     val timeFormat = remember(context) { DateFormat.getTimeFormat(context) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(text = workout.name, style = MaterialTheme.typography.headlineMedium)
+        EntryTitle(text = workout.name, isPrivate = workout.isPrivate, style = MaterialTheme.typography.headlineMedium)
         Text(
             text = dateFormatter.format(workout.completedAt),
             style = MaterialTheme.typography.bodyLarge,
@@ -196,6 +197,7 @@ fun WorkoutDetailsContentPreview() {
                     name = "Push Day",
                     startedAt = Instant.parse("2026-09-30T17:00:00Z"),
                     completedAt = Instant.parse("2026-09-30T18:05:00Z"),
+                    isPrivate = false,
                     exercises = listOf(
                         WorkoutExercise(
                             Uuid.fromLongs(0, 20),

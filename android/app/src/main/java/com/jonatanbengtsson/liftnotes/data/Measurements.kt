@@ -37,8 +37,11 @@ enum class MeasurementType(val key: String, val unit: MeasurementUnit) {
     RightCalf("right_calf_millimeters", MeasurementUnit.Centimeters)
 }
 
-/** What the user measured at one time. [values] are in grams or millimeters depending on the type, without those not measured. */
-data class Measurement(val id: Uuid, val measuredAt: Instant, val values: Map<MeasurementType, Int>)
+/**
+ * What the user measured at one time, hidden from their friends if it [isPrivate]. [values] are in grams or
+ * millimeters depending on the type, without those not measured.
+ */
+data class Measurement(val id: Uuid, val measuredAt: Instant, val isPrivate: Boolean, val values: Map<MeasurementType, Int>)
 
 /** The values by the [MeasurementType.key] of their type. */
 fun Map<MeasurementType, Int>.toJson(): JSONObject =

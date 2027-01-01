@@ -38,7 +38,7 @@ class RoomMeasurementsRepository(private val api: MeasurementsApi, private val d
     override val pendingCount: Flow<Int> = dao.observePending().map { it.size }
 
     override val measurements: Flow<List<Measurement>> = dao.observeMeasurements().map { all ->
-        all.map { Measurement(it.measurementId, it.measuredAt, it.values) }
+        all.map { it.toMeasurement() }
     }
 
     override suspend fun save(measurement: Measurement) {
@@ -54,11 +54,10 @@ class RoomMeasurementsRepository(private val api: MeasurementsApi, private val d
     override suspend fun sendChanges(): SyncResult {
         var rejected = false
         for (change in dao.observePending().first()) {
-            val (measurementId, measuredAt, values) = change.measurement
             val sent = if (change.isDeleted) {
-                api.deleteMeasurement(measurementId)
+                api.deleteMeasurement(change.measurement.measurementId)
             } else {
-                api.putMeasurement(Measurement(measurementId, measuredAt, values))
+                api.putMeasurement(change.measurement.toMeasurement())
             }
             when (sent) {
                 is ApiResult.Success -> dao.applyPending(change)
@@ -80,5 +79,7 @@ class RoomMeasurementsRepository(private val api: MeasurementsApi, private val d
         ApiResult.ServerError, is ApiResult.Rejected -> RefreshResult.ServerError
     }
 
-    private fun Measurement.toEntity() = MeasurementEntity(id, measuredAt, values)
+    private fun Measurement.toEntity() = MeasurementEntity(id, measuredAt, isPrivate, values)
+
+    private fun MeasurementEntity.toMeasurement() = Measurement(measurementId, measuredAt, isPrivate, values)
 }

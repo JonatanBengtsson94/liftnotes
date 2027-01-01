@@ -65,6 +65,7 @@ class RoomPendingWorkoutsRepositoryTest {
             name = "Push day",
             startedAt = Instant.parse("2026-10-04T17:00:00Z"),
             completedAt = Instant.parse("2026-10-04T18:00:00Z"),
+            isPrivate = true,
             exercises = listOf(
                 WorkoutExercise(testId(1), "Squat (Barbell)", listOf(WorkoutSet(5, 100000), WorkoutSet(3, 102500))),
                 WorkoutExercise(testId(2), "Bench Press (Barbell)", listOf(WorkoutSet(8, 60000)))
@@ -77,7 +78,7 @@ class RoomPendingWorkoutsRepositoryTest {
         repository.add(workout)
 
         assertEquals(
-            listOf(PendingWorkoutEntity(testId(20), testId(10), true, "Push day", workout.workout.startedAt, workout.workout.completedAt)),
+            listOf(PendingWorkoutEntity(testId(20), testId(10), true, "Push day", workout.workout.startedAt, workout.workout.completedAt, isPrivate = true)),
             dao.workouts.value
         )
         assertEquals(

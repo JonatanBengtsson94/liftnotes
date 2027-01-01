@@ -30,6 +30,10 @@ data class EditMeasurementUiState(
     val inputs: Map<MeasurementType, String> = emptyMap(),
     /** The values as they are saved, in grams or millimeters depending on the type. */
     val savedValues: Map<MeasurementType, Int> = emptyMap(),
+    /** Whether the measurement is hidden from the user's friends. */
+    val isPrivate: Boolean = false,
+    /** Whether the measurement is private as it is saved. */
+    val savedIsPrivate: Boolean = false,
     val isSaving: Boolean = false,
     /** True once the measurement has been saved or deleted. */
     val isDone: Boolean = false
@@ -38,7 +42,7 @@ data class EditMeasurementUiState(
     val values: Map<MeasurementType, Int>
         get() = inputs.mapValues { (type, text) -> type.unit.parse(text) ?: 0 }.filterValues { it > 0 }
 
-    val hasChanges: Boolean get() = values != savedValues
+    val hasChanges: Boolean get() = values != savedValues || isPrivate != savedIsPrivate
 
     val canSave: Boolean get() = !isLoading && !isSaving && !isDone && values.isNotEmpty() && inputs.keys.none(::isInvalid)
 
@@ -65,7 +69,9 @@ class EditMeasurementViewModel(
                 uiState = EditMeasurementUiState(
                     measuredAt = measurement.measuredAt,
                     inputs = measurement.values.mapValues { (type, value) -> type.unit.format(value) },
-                    savedValues = measurement.values
+                    savedValues = measurement.values,
+                    isPrivate = measurement.isPrivate,
+                    savedIsPrivate = measurement.isPrivate
                 )
             }
         }
@@ -77,6 +83,11 @@ class EditMeasurementViewModel(
         uiState = uiState.copy(inputs = uiState.inputs + (type to text))
     }
 
+    fun updatePrivate(isPrivate: Boolean) {
+        if (uiState.isLoading || uiState.isSaving) return
+        uiState = uiState.copy(isPrivate = isPrivate)
+    }
+
     /** Saves the measurement on the device, for syncing to the server later. A new one was measured now. */
     fun save() {
         if (!uiState.canSave) return
@@ -84,7 +95,12 @@ class EditMeasurementViewModel(
         viewModelScope.launch {
             if (uiState.hasChanges) {
                 measurementsRepository.save(
-                    Measurement(measurementId ?: Uuid.random(), uiState.measuredAt ?: clock.instant(), uiState.values)
+                    Measurement(
+                        id = measurementId ?: Uuid.random(),
+                        measuredAt = uiState.measuredAt ?: clock.instant(),
+                        isPrivate = uiState.isPrivate,
+                        values = uiState.values
+                    )
                 )
             }
             uiState = uiState.copy(isSaving = false, isDone = true)

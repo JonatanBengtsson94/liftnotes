@@ -14,9 +14,9 @@ interface MeasurementDao {
     /** The stored measurements with the pending changes made to them, newest first. */
     @Query(
         """
-        SELECT measurement_id, measured_at, measured_values FROM pending_measurement WHERE NOT is_deleted
+        SELECT measurement_id, measured_at, is_private, measured_values FROM pending_measurement WHERE NOT is_deleted
         UNION ALL
-        SELECT measurement_id, measured_at, measured_values FROM measurement
+        SELECT measurement_id, measured_at, is_private, measured_values FROM measurement
         WHERE measurement_id NOT IN (SELECT measurement_id FROM pending_measurement)
         ORDER BY measured_at DESC, measurement_id DESC
         """

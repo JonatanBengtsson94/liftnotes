@@ -25,6 +25,7 @@ class WorkoutDetailsViewModelTest {
         name = "Push Day",
         startedAt = Instant.parse("2026-10-04T17:00:00Z"),
         completedAt = Instant.parse("2026-10-04T18:00:00Z"),
+        isPrivate = false,
         exercises = emptyList()
     )
     private val legDay = pushDay.copy(id = testId(21), templateId = testId(11), name = "Leg Day")

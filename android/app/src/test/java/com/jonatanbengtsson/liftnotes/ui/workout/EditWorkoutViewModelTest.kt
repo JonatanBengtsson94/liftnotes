@@ -35,6 +35,7 @@ class EditWorkoutViewModelTest {
         name = "Push Day",
         startedAt = Instant.parse("2026-10-04T17:00:00Z"),
         completedAt = Instant.parse("2026-10-04T18:00:00Z"),
+        isPrivate = false,
         exercises = listOf(
             WorkoutExercise(bench.id, bench.name, listOf(WorkoutSet(8, 60000), WorkoutSet(6, 62500))),
             WorkoutExercise(dips.id, dips.name, listOf(WorkoutSet(12, 0)))
@@ -110,7 +111,7 @@ class EditWorkoutViewModelTest {
             WorkoutExercise(bench.id, bench.name, listOf(WorkoutSet(8, 57500), WorkoutSet(8, 57500))),
             WorkoutExercise(squat.id, squat.name, listOf(WorkoutSet(5, 0)))
         )
-        assertEquals(listOf(FakeWorkoutsRepository.Edit(pushDay.id, pushDay.startedAt, pushDay.completedAt, expected)), workoutsRepository.edits)
+        assertEquals(listOf(FakeWorkoutsRepository.Edit(pushDay.id, pushDay.startedAt, pushDay.completedAt, isPrivate = false, expected)), workoutsRepository.edits)
         assertTrue(viewModel.uiState.isSaved)
     }
 
@@ -122,6 +123,27 @@ class EditWorkoutViewModelTest {
         viewModel.save()
 
         assertEquals(listOf(pushDay.exercises.reversed()), workoutsRepository.edits.map { it.exercises })
+    }
+
+    @Test
+    fun `making the workout private is a change that's saved`() {
+        viewModel.updatePrivate(true)
+        assertTrue(viewModel.uiState.hasChanges)
+
+        viewModel.save()
+
+        assertEquals(listOf(true), workoutsRepository.edits.map { it.isPrivate })
+    }
+
+    @Test
+    fun `a private workout stays private when something else is edited`() {
+        workoutsRepository.completedWorkouts.value = listOf(pushDay.copy(isPrivate = true))
+        assertFalse(viewModel.uiState.hasChanges)
+
+        viewModel.updateReps(bench.id, 0, "10")
+        viewModel.save()
+
+        assertEquals(listOf(true), workoutsRepository.edits.map { it.isPrivate })
     }
 
     @Test
@@ -201,7 +223,15 @@ class EditWorkoutViewModelTest {
         viewModel.save()
 
         assertEquals(
-            listOf(FakeWorkoutsRepository.Edit(pushDay.id, pushDay.startedAt, Instant.parse("2026-10-04T17:45:00Z"), pushDay.exercises)),
+            listOf(
+                FakeWorkoutsRepository.Edit(
+                    pushDay.id,
+                    pushDay.startedAt,
+                    Instant.parse("2026-10-04T17:45:00Z"),
+                    isPrivate = false,
+                    pushDay.exercises
+                )
+            ),
             workoutsRepository.edits
         )
     }

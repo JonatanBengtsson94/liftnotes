@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
 	"uuid"
 
@@ -90,7 +91,7 @@ func TestIntegration_ListsOfUsers_OnlyWhileFriends(t *testing.T) {
 	carol := mustLogin(t, router, "carol", "secret")
 	measurementId := uuid.NewV7()
 	path := "/measurements/" + measurementId.String()
-	assertStatus(t, sendBody(router, http.MethodPut, carol, path, `{"measured_at":"2026-09-30T06:30:00Z","weight_grams":62500}`), http.StatusCreated)
+	assertStatus(t, sendBody(router, http.MethodPut, carol, path, `{"measured_at":"2026-09-30T06:30:00Z","is_private":false,"weight_grams":62500}`), http.StatusCreated)
 	defer send(router, http.MethodDelete, carol, path)
 	const workouts, measurements = "/workouts?user_id=2&user_id=3", "/measurements?user_id=2&user_id=3"
 	// Both are carol's.
@@ -148,6 +149,55 @@ func TestIntegration_ListsOfUsers_OnlyWhileFriends(t *testing.T) {
 	assertStatus(t, send(router, http.MethodGet, bob, workouts), http.StatusForbidden)
 	assertStatus(t, send(router, http.MethodGet, bob, measurements), http.StatusForbidden)
 	assertStatus(t, send(router, http.MethodGet, bob, carolsWorkout), http.StatusNotFound)
+}
+
+func TestIntegration_PrivateIsHiddenFromFriends(t *testing.T) {
+	clearFriendships(t)
+	router := newTestRouter(t)
+	alice := mustLogin(t, router, "alice", "secret")
+	bob := mustLogin(t, router, "bob", "secret")
+	assertStatus(t, post(router, alice, "/friend-requests", `{"user_name":"bob"}`), http.StatusNoContent)
+	assertStatus(t, send(router, http.MethodPut, bob, "/friends/1"), http.StatusNoContent)
+	workoutId, measurementId := uuid.NewV7(), uuid.NewV7()
+	workoutPath, measurementPath := "/workouts/"+workoutId.String(), "/measurements/"+measurementId.String()
+	t.Cleanup(func() {
+		send(router, http.MethodDelete, alice, workoutPath)
+		send(router, http.MethodDelete, alice, measurementPath)
+		send(router, http.MethodDelete, alice, "/friends/2")
+	})
+	put := func(isPrivate string, wantStatus int) {
+		t.Helper()
+		workoutBody := strings.Replace(createPushWorkoutBody(), `"is_private": false`, `"is_private": `+isPrivate, 1)
+		assertStatus(t, putWorkout(router, alice, workoutId, workoutBody), wantStatus)
+		measurementBody := `{"measured_at":"2026-09-30T06:30:00Z","is_private":` + isPrivate + `,"weight_grams":62500}`
+		assertStatus(t, sendBody(router, http.MethodPut, alice, measurementPath, measurementBody), wantStatus)
+	}
+	assertSeen := func(token string, want bool) {
+		t.Helper()
+		wantStatus := http.StatusNotFound
+		if want {
+			wantStatus = http.StatusOK
+		}
+		assertStatus(t, send(router, http.MethodGet, token, workoutPath), wantStatus)
+		if got := indexOfWorkout(mustListWorkouts(t, router, token, aliceId), workoutId) != -1; got != want {
+			t.Errorf("expected the workout to be listed: %t, got %t", want, got)
+		}
+		rec := send(router, http.MethodGet, token, "/measurements?user_id=1")
+		assertStatus(t, rec, http.StatusOK)
+		if got := strings.Contains(rec.Body.String(), measurementId.String()); got != want {
+			t.Errorf("expected the measurement to be listed: %t, got %t", want, got)
+		}
+	}
+
+	put("true", http.StatusCreated)
+	assertSeen(alice, true)
+	assertSeen(bob, false)
+
+	put("false", http.StatusOK)
+	assertSeen(bob, true)
+
+	put("true", http.StatusOK)
+	assertSeen(bob, false)
 }
 
 func TestIntegration_Friends_NoToken(t *testing.T) {

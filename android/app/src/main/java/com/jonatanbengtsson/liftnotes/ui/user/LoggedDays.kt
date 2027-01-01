@@ -102,6 +102,7 @@ fun LoggedDaysPreview() {
     val measurement = Measurement(
         id = Uuid.fromLongs(0, 1),
         measuredAt = Instant.parse("2026-10-09T06:30:00Z"),
+        isPrivate = false,
         values = mapOf(MeasurementType.Weight to 82_500)
     )
     LiftnotesTheme {

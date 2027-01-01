@@ -1247,3 +1247,60 @@ func TestWorkoutRepository_DeleteWorkout_WrongUser(t *testing.T) {
 		t.Errorf("expected the workout to be kept, got %+v, %v", got, err)
 	}
 }
+
+func TestWorkoutRepository_PrivateOnlyForItsUser(t *testing.T) {
+	ctx := t.Context()
+	repo := workout.NewPostgresWorkoutRepository(testPool)
+	// Later than every other workout, so they would be listed first.
+	toPut := func(day int, isPrivate bool) workout.Workout {
+		return workout.Workout{
+			WorkoutId:   uuid.NewV7(),
+			StartedAt:   time.Date(2090, 1, day, 8, 0, 0, 0, time.UTC),
+			CompletedAt: time.Date(2090, 1, day, 9, 0, 0, 0, time.UTC),
+			IsPrivate:   isPrivate,
+			Template:    template.Template{TemplateId: testutil.Id(1)},
+			Sets:        []set.Set{{Exercise: exercise.Exercise{ExerciseId: benchPressId}, Reps: 8, WeightGrams: 60000}},
+		}
+	}
+	shared, private := toPut(1, false), toPut(2, true)
+	mustPut := func(w workout.Workout) {
+		t.Helper()
+		stored, _, err := repo.PutWorkout(ctx, 1, w)
+		if err != nil {
+			t.Fatalf("PutWorkout returned error: %v", err)
+		}
+		if stored.IsPrivate != w.IsPrivate {
+			t.Errorf("expected IsPrivate %t back, got %t", w.IsPrivate, stored.IsPrivate)
+		}
+	}
+	// The private one doesn't take up the limit.
+	assertNewest := func(viewerId uint32, want workout.Workout) {
+		t.Helper()
+		got, err := repo.GetWorkouts(ctx, workout.Filter{Filter: listing.Filter{ViewerId: viewerId, UserIds: []uint32{1, 2}, Limit: new(1)}})
+		if err != nil {
+			t.Fatalf("GetWorkouts returned error: %v", err)
+		}
+		if len(got) != 1 || got[0].WorkoutId != want.WorkoutId || got[0].IsPrivate != want.IsPrivate {
+			t.Errorf("expected user %d to get %v first, got %+v", viewerId, want.WorkoutId, got)
+		}
+	}
+	t.Cleanup(func() {
+		for _, w := range []workout.Workout{shared, private} {
+			if err := repo.DeleteWorkout(context.Background(), 1, w.WorkoutId); err != nil {
+				t.Errorf("DeleteWorkout returned error: %v", err)
+			}
+		}
+	})
+	mustPut(shared)
+	mustPut(private)
+
+	assertNewest(1, private)
+	assertNewest(2, shared)
+	if got, err := repo.GetWorkoutByWorkoutId(ctx, private.WorkoutId); err != nil || !got.IsPrivate {
+		t.Errorf("expected the workout to be private, got %+v and %v", got, err)
+	}
+
+	private.IsPrivate = false
+	mustPut(private)
+	assertNewest(2, private)
+}

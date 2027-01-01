@@ -25,6 +25,7 @@ var contractMeasurements = []measurement.Measurement{
 		MeasurementId: uuid.MustParse("0199a5e0-7c1a-7b3e-9f2d-3a8c4e6b1d31"),
 		UserId:        1,
 		MeasuredAt:    time.Date(2026, 9, 30, 6, 30, 0, 0, time.UTC),
+		IsPrivate:     true,
 		Values:        measurement.Values{WeightGrams: new(uint32(82500)), LeftArmMillimeters: new(uint32(385))},
 	},
 	{
@@ -92,8 +93,8 @@ func TestMeasurementHandler_GetMeasurements_Filter(t *testing.T) {
 		wantStatus int
 		want       []listing.Filter
 	}{
-		"one's own":     {"?user_id=1", http.StatusOK, []listing.Filter{{UserIds: []uint32{1}}}},
-		"everything":    {"?user_id=2&user_id=1&until=2026-09-30T06:30:00Z&limit=30", http.StatusOK, []listing.Filter{{UserIds: []uint32{2, 1}, Until: &until, Limit: new(30)}}},
+		"one's own":     {"?user_id=1", http.StatusOK, []listing.Filter{{ViewerId: 1, UserIds: []uint32{1}}}},
+		"everything":    {"?user_id=2&user_id=1&until=2026-09-30T06:30:00Z&limit=30", http.StatusOK, []listing.Filter{{ViewerId: 1, UserIds: []uint32{2, 1}, Until: &until, Limit: new(30)}}},
 		"not a friend":  {"?user_id=2&user_id=3", http.StatusForbidden, nil},
 		"no user":       {"?limit=30", http.StatusBadRequest, nil},
 		"invalid limit": {"?user_id=1&limit=0", http.StatusBadRequest, nil},
@@ -142,12 +143,13 @@ func TestMeasurementContract_PutMeasurement(t *testing.T) {
 func TestMeasurementHandler_PutMeasurement_BadRequest(t *testing.T) {
 	id := contractMeasurements[0].MeasurementId.String()
 	for name, tt := range map[string]struct{ measurementId, body string }{
-		"invalid id":      {"1", `{"measured_at": "2026-09-30T06:30:00Z", "weight_grams": 82500}`},
-		"no time":         {id, `{"weight_grams": 82500}`},
-		"no values":       {id, `{"measured_at": "2026-09-30T06:30:00Z"}`},
-		"zero":            {id, `{"measured_at": "2026-09-30T06:30:00Z", "weight_grams": 82500, "right_calf_millimeters": 0}`},
-		"negative value":  {id, `{"measured_at": "2026-09-30T06:30:00Z", "weight_grams": -1}`},
-		"value too large": {id, `{"measured_at": "2026-09-30T06:30:00Z", "weight_grams": ` + strconv.Itoa(math.MaxInt32+1) + `}`},
+		"invalid id":      {"1", `{"measured_at": "2026-09-30T06:30:00Z", "is_private": false, "weight_grams": 82500}`},
+		"no time":         {id, `{"is_private": false, "weight_grams": 82500}`},
+		"no privacy":      {id, `{"measured_at": "2026-09-30T06:30:00Z", "weight_grams": 82500}`},
+		"no values":       {id, `{"measured_at": "2026-09-30T06:30:00Z", "is_private": false}`},
+		"zero":            {id, `{"measured_at": "2026-09-30T06:30:00Z", "is_private": false, "weight_grams": 82500, "right_calf_millimeters": 0}`},
+		"negative value":  {id, `{"measured_at": "2026-09-30T06:30:00Z", "is_private": false, "weight_grams": -1}`},
+		"value too large": {id, `{"measured_at": "2026-09-30T06:30:00Z", "is_private": false, "weight_grams": ` + strconv.Itoa(math.MaxInt32+1) + `}`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			repo := &fakeRepository{}

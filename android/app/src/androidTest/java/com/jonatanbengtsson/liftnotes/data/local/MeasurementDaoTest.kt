@@ -20,11 +20,12 @@ class MeasurementDaoTest {
     private lateinit var database: GymDatabase
     private lateinit var dao: MeasurementDao
 
-    private val oldest = MeasurementEntity(testId(3), Instant.parse("2026-09-16T06:30:00Z"), mapOf(MeasurementType.Weight to 84000))
-    private val middle = MeasurementEntity(testId(1), Instant.parse("2026-09-23T06:30:00Z"), mapOf(MeasurementType.Weight to 83100))
+    private val oldest = MeasurementEntity(testId(3), Instant.parse("2026-09-16T06:30:00Z"), isPrivate = false, mapOf(MeasurementType.Weight to 84000))
+    private val middle = MeasurementEntity(testId(1), Instant.parse("2026-09-23T06:30:00Z"), isPrivate = false, mapOf(MeasurementType.Weight to 83100))
     private val newest = MeasurementEntity(
         testId(2),
         Instant.parse("2026-09-30T06:30:00Z"),
+        isPrivate = true,
         mapOf(MeasurementType.Weight to 82500, MeasurementType.LeftArm to 385)
     )
 
@@ -47,7 +48,7 @@ class MeasurementDaoTest {
 
     @Test
     fun pendingChangesShowInPlaceOfTheStoredMeasurementsNewestFirst() = runTest {
-        val edited = middle.copy(values = mapOf(MeasurementType.Waist to 850))
+        val edited = middle.copy(isPrivate = true, values = mapOf(MeasurementType.Waist to 850))
         dao.replaceStored(listOf(oldest, middle))
 
         dao.upsertPending(saved(edited))

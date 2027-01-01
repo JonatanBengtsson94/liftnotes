@@ -25,6 +25,7 @@ func contractWorkout() workout.Workout {
 		WorkoutId:   uuid.MustParse("0199a5e0-7c1a-7b3e-9f2d-3a8c4e6b1d20"),
 		StartedAt:   time.Date(2026, 9, 30, 17, 0, 0, 0, time.UTC),
 		CompletedAt: time.Date(2026, 9, 30, 18, 0, 0, 0, time.UTC),
+		IsPrivate:   true,
 		Template:    template.Template{TemplateId: uuid.MustParse("0199a5e0-7c1a-7b3e-9f2d-3a8c4e6b1d10"), TemplateName: "Push Day", UserId: 1},
 		Sets: []set.Set{
 			{Exercise: benchPress, Reps: 8, WeightGrams: 60000},

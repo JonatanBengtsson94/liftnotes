@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -35,6 +36,7 @@ class MeasurementsContentTest {
     private val measurement = Measurement(
         testId(1),
         Instant.parse("2026-10-05T12:00:00Z"),
+        isPrivate = false,
         mapOf(MeasurementType.LeftArm to 385, MeasurementType.Weight to 82500)
     )
     private var uiState by mutableStateOf(MeasurementsUiState())
@@ -50,6 +52,7 @@ class MeasurementsContentTest {
                     uiState = uiState,
                     newMeasurement = newMeasurement,
                     onInputChange = { type, text -> newMeasurement = newMeasurement.copy(inputs = newMeasurement.inputs + (type to text)) },
+                    onPrivateChange = { newMeasurement = newMeasurement.copy(isPrivate = it) },
                     onSave = {
                         uiState = MeasurementsUiState(listOf(measurement))
                         newMeasurement = newMeasurement.copy(isDone = true)
@@ -93,6 +96,17 @@ class MeasurementsContentTest {
         openTab(R.string.measurements_tab_history)
 
         composeRule.onNodeWithText(str(R.string.measurements_empty)).assertDoesNotExist()
+    }
+
+    @Test
+    fun onlyPrivateMeasurementsHaveALock() {
+        setContent(listOf(measurement))
+        openTab(R.string.measurements_tab_history)
+        composeRule.onNodeWithContentDescription(str(R.string.private_title)).assertDoesNotExist()
+
+        uiState = MeasurementsUiState(listOf(measurement.copy(isPrivate = true)))
+
+        composeRule.onNodeWithContentDescription(str(R.string.private_title)).assertIsDisplayed()
     }
 
     @Test

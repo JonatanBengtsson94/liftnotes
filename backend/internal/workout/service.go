@@ -27,12 +27,15 @@ func NewWorkoutService(repo WorkoutRepository, friendRepo listing.FriendReposito
 	return &WorkoutServiceImpl{repo: repo, friendRepo: friendRepo}
 }
 
-// GetWorkout returns a workout to userId, who can see their own and their friends'. Anyone else's is
-// ErrWorkoutNotFound, as if it didn't exist.
+// GetWorkout returns a workout to userId, who can see their own and their friends' that aren't private.
+// Any other is ErrWorkoutNotFound, as if it didn't exist.
 func (s *WorkoutServiceImpl) GetWorkout(ctx context.Context, userId uint32, workoutId uuid.UUID) (Workout, error) {
 	workout, err := s.repo.GetWorkoutByWorkoutId(ctx, workoutId)
 	if err != nil {
 		return Workout{}, err
+	}
+	if workout.IsPrivate && workout.Template.UserId != userId {
+		return Workout{}, ErrWorkoutNotFound
 	}
 	owner := listing.Filter{UserIds: []uint32{workout.Template.UserId}}
 	err = owner.CheckAccess(ctx, s.friendRepo, userId)
@@ -45,13 +48,14 @@ func (s *WorkoutServiceImpl) GetWorkout(ctx context.Context, userId uint32, work
 	return workout, nil
 }
 
-// GetWorkouts lists workouts for userId, who can see their own and their friends'. Asking for anyone
-// else's is listing.ErrNotFriends, and filtering by a template that isn't one of theirs is
-// ErrTemplateNotFound.
+// GetWorkouts lists workouts for userId, who can see their own and their friends' that aren't private.
+// Asking for anyone else's is listing.ErrNotFriends, and filtering by a template that isn't one of theirs
+// is ErrTemplateNotFound.
 func (s *WorkoutServiceImpl) GetWorkouts(ctx context.Context, userId uint32, filter Filter) ([]Workout, error) {
 	if err := filter.CheckAccess(ctx, s.friendRepo, userId); err != nil {
 		return nil, err
 	}
+	filter.ViewerId = userId
 	return s.repo.GetWorkouts(ctx, filter)
 }
 

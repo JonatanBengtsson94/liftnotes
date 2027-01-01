@@ -22,6 +22,7 @@ class HttpWorkoutsApiTest {
         name = "Push Day",
         startedAt = Instant.parse("2026-09-30T17:00:00Z"),
         completedAt = Instant.parse("2026-09-30T18:00:00Z"),
+        isPrivate = true,
         exercises = listOf(
             WorkoutExercise(
                 Uuid.parse("0199a5e0-7c1a-7b3e-9f2d-3a8c4e6b1d01"),
@@ -60,7 +61,7 @@ class HttpWorkoutsApiTest {
     fun `getWorkouts lists the user's workouts`() = runTest {
         server.enqueue(MockResponse().setBody(contract("get_workouts.response.json")))
 
-        val expected = CompletedWorkout(workoutId, templateId, "Push Day", workout.startedAt, workout.completedAt, workout.exercises)
+        val expected = CompletedWorkout(workoutId, templateId, "Push Day", workout.startedAt, workout.completedAt, isPrivate = true, workout.exercises)
         assertEquals(ApiResult.Success(listOf(expected)), api.getWorkouts())
 
         val request = server.takeRequest()
@@ -72,7 +73,7 @@ class HttpWorkoutsApiTest {
     fun `getWorkoutsOf lists some of the users' workouts and whose they are`() = runTest {
         repeat(3) { server.enqueue(MockResponse().setBody(contract("get_workouts.response.json"))) }
 
-        val expected = CompletedWorkout(workoutId, templateId, "Push Day", workout.startedAt, workout.completedAt, workout.exercises)
+        val expected = CompletedWorkout(workoutId, templateId, "Push Day", workout.startedAt, workout.completedAt, isPrivate = true, workout.exercises)
         assertEquals(ApiResult.Success(listOf(LoggedBy(1, expected))), api.getWorkoutsOf(listOf(1, 2), until = null, limit = 30))
         assertEquals("/workouts?user_id=1&user_id=2&limit=30", server.takeRequest().path)
 
@@ -98,7 +99,7 @@ class HttpWorkoutsApiTest {
         json.getJSONArray("workouts").getJSONObject(0).remove("exercises")
         server.enqueue(MockResponse().setBody(json.toString()))
 
-        val expected = CompletedWorkout(workoutId, templateId, "Push Day", workout.startedAt, workout.completedAt, emptyList())
+        val expected = CompletedWorkout(workoutId, templateId, "Push Day", workout.startedAt, workout.completedAt, isPrivate = true, emptyList())
         assertEquals(ApiResult.Success(listOf(expected)), api.getWorkouts())
     }
 

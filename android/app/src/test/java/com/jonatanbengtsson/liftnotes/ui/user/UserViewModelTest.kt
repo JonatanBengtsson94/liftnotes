@@ -92,7 +92,7 @@ class UserViewModelTest {
     @Test
     fun `groups measurements by the day they were taken in the device's time zone`() {
         fun measuredAt(localTime: LocalDateTime) =
-            Measurement(Uuid.random(), localTime.atZone(ZoneId.systemDefault()).toInstant(), mapOf(MeasurementType.Weight to 82500))
+            Measurement(Uuid.random(), localTime.atZone(ZoneId.systemDefault()).toInstant(), isPrivate = false, mapOf(MeasurementType.Weight to 82500))
         val earlyMorning = measuredAt(LocalDateTime.of(2026, 10, 9, 0, 10))
         val lateEvening = measuredAt(LocalDateTime.of(2026, 10, 5, 23, 50))
         val sameMorning = measuredAt(LocalDateTime.of(2026, 10, 5, 7, 0))
@@ -142,7 +142,7 @@ class UserViewModelTest {
 
     private fun workoutCompletedAt(localTime: LocalDateTime): CompletedWorkout {
         val completedAt = localTime.atZone(ZoneId.systemDefault()).toInstant()
-        return CompletedWorkout(Uuid.random(), Uuid.random(), "Push Day", completedAt.minusSeconds(3600), completedAt, emptyList())
+        return CompletedWorkout(Uuid.random(), Uuid.random(), "Push Day", completedAt.minusSeconds(3600), completedAt, isPrivate = false, emptyList())
     }
 
     private fun assertSyncErrorFor(result: SyncResult, expectedMessage: Int) {

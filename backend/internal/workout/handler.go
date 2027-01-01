@@ -43,6 +43,7 @@ type WorkoutResponse struct {
 	TemplateName string                     `json:"template_name"`
 	StartedAt    time.Time                  `json:"started_at"`
 	CompletedAt  time.Time                  `json:"completed_at"`
+	IsPrivate    bool                       `json:"is_private"`
 	Exercises    []set.ExerciseSetsResponse `json:"exercises"`
 }
 
@@ -55,12 +56,13 @@ func toWorkoutResponse(workout Workout) WorkoutResponse {
 		TemplateName: workout.Template.TemplateName,
 		StartedAt:    workout.StartedAt,
 		CompletedAt:  workout.CompletedAt,
+		IsPrivate:    workout.IsPrivate,
 		Exercises:    set.GroupByExercise(workout.Sets),
 	}
 }
 
 // GetWorkout responds with the workout with the workout_id in the path, which is the user's own or a
-// friend's. Anyone else's is 404 Not Found, as if it didn't exist.
+// friend's. Anyone else's, or a friend's private one, is 404 Not Found, as if it didn't exist.
 func (h *WorkoutHandler) GetWorkout(w http.ResponseWriter, r *http.Request) {
 	userId, ok := identity.RequireUserId(w, r)
 	if !ok {
@@ -100,8 +102,8 @@ func toWorkoutsResponse(workouts []Workout) WorkoutsResponse {
 
 // GetWorkouts lists workouts with their sets, newest first. The query parameters are those of
 // listing.ParseFilter: user_id says whose, which can be the user's own and their friends', and until
-// compares with completed_at. Asking for the workouts of someone who isn't a friend is 403 Forbidden,
-// whether or not they exist.
+// compares with completed_at. Friends' private workouts are left out. Asking for the workouts of someone
+// who isn't a friend is 403 Forbidden, whether or not they exist.
 //
 // An optional template_id query parameter lists only workouts logged under that template. If it isn't a
 // template of one of the listed users it is 404 Not Found rather than an empty list, so clients can tell
@@ -197,26 +199,28 @@ func writeWorkoutError(w http.ResponseWriter, err error) {
 }
 
 // putWorkoutRequest's TemplateName only matters when the PUT creates the
-// workout and there is no TemplateId.
+// workout and there is no TemplateId. IsPrivate is nil when it's left out.
 type putWorkoutRequest struct {
 	TemplateId   uuid.UUID                `json:"template_id"`
 	TemplateName string                   `json:"template_name"`
 	StartedAt    time.Time                `json:"started_at"`
 	CompletedAt  time.Time                `json:"completed_at"`
+	IsPrivate    *bool                    `json:"is_private"`
 	Exercises    []workoutRequestExercise `json:"exercises"`
 }
 
 // PutWorkout makes the user's workout with the workout_id in the path match
 // the body, so sending the same body again changes nothing. A workout that
 // doesn't exist yet is created and gets 201 Created; an existing one has its
-// times, sets and template replaced and gets 200 OK. A client that logged
-// workouts offline can PUT each under the id it chose, as often as it needs to.
+// times, privacy, sets and template replaced and gets 200 OK. A client that
+// logged workouts offline can PUT each under the id it chose, as often as it
+// needs to.
 //
 // Without a template_id, a new workout is logged under a new template named
-// template_name, and an existing one keeps its template. A template_id or
-// exercise_id the user can't use is 400 Bad Request. A workout_id belonging to
-// another user's workout is 409 Conflict, and so is a template_name one of the
-// user's templates already has.
+// template_name, and an existing one keeps its template. Leaving out is_private,
+// or a template_id or exercise_id the user can't use, is 400 Bad Request. A
+// workout_id belonging to another user's workout is 409 Conflict, and so is a
+// template_name one of the user's templates already has.
 func (h *WorkoutHandler) PutWorkout(w http.ResponseWriter, r *http.Request) {
 	userId, ok := identity.RequireUserId(w, r)
 	if !ok {
@@ -234,10 +238,16 @@ func (h *WorkoutHandler) PutWorkout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if req.IsPrivate == nil {
+		http.Error(w, "is_private is required", http.StatusBadRequest)
+		return
+	}
+
 	stored, created, err := h.service.PutWorkout(r.Context(), userId, Workout{
 		WorkoutId:   workoutId,
 		StartedAt:   req.StartedAt,
 		CompletedAt: req.CompletedAt,
+		IsPrivate:   *req.IsPrivate,
 		Template:    template.Template{TemplateId: req.TemplateId, TemplateName: req.TemplateName},
 		Sets:        toSets(req.Exercises),
 	})

@@ -34,7 +34,7 @@ tags:
   - name: Measurements
     description: Body weight and measurements.
   - name: Friends
-    description: Friends can see each other's workouts and measurements.
+    description: Friends can see each other's workouts and measurements, except the private ones.
   - name: Health
 
 paths:
@@ -235,7 +235,7 @@ paths:
       tags: [Workouts]
       operationId: getWorkouts
       summary: List your own and friends' workouts
-      description: Newest first, by `completed_at`. The parameters can be combined.
+      description: Newest first, by `completed_at`. Friends' private workouts are left out. The parameters can be combined.
       parameters:
         - $ref: '#/components/parameters/ListUserId'
         - name: until
@@ -295,13 +295,13 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/Error'
-          description: There is no such workout, or it's neither yours nor a friend's.
+          description: There is no such workout, or it's neither yours nor a friend's, or it's a friend's private one.
     put:
       tags: [Workouts]
       operationId: putWorkout
       summary: Create or replace a workout
       description: |
-        Replacing a workout replaces its times and all its sets.
+        Replacing a workout replaces its times, whether it's private, and all its sets.
 
         With a `template_id`, the workout is logged under that template. Without one, a new workout is logged under a new
         template named `template_name`, and an existing one keeps its template.
@@ -329,7 +329,7 @@ paths:
           description: |
             The id or body is invalid, or:
             - there are no sets, or a set has no reps or too heavy a weight
-            - a time is missing, or `started_at` is after `completed_at`
+            - a time or `is_private` is missing, or `started_at` is after `completed_at`
             - an `exercise_id` is neither global nor yours, or the `template_id` isn't yours
             - the workout is new and has neither `template_id` nor `template_name`
             - `template_name` is too long
@@ -359,7 +359,7 @@ paths:
       tags: [Measurements]
       operationId: getMeasurements
       summary: List your own and friends' measurements
-      description: Newest first, by `measured_at`. The parameters can be combined.
+      description: Newest first, by `measured_at`. Friends' private measurements are left out. The parameters can be combined.
       parameters:
         - $ref: '#/components/parameters/ListUserId'
         - name: until
@@ -419,7 +419,8 @@ paths:
         '400':
           $ref: '#/components/responses/Error'
           description: >-
-            The id or body is invalid, `measured_at` is missing, there are no values, or a value is out of range.
+            The id or body is invalid, `measured_at` or `is_private` is missing, there are no values, or a value is out of
+            range.
         '401':
           $ref: '#/components/responses/Unauthorized'
         '409':
@@ -743,7 +744,7 @@ components:
             $ref: '#/components/schemas/Set'
     Workout:
       type: object
-      required: [workout_id, user_id, template_id, template_name, started_at, completed_at, exercises]
+      required: [workout_id, user_id, template_id, template_name, started_at, completed_at, is_private, exercises]
       properties:
         workout_id:
           type: string
@@ -762,6 +763,8 @@ components:
         completed_at:
           type: string
           format: date-time
+        is_private:
+          $ref: '#/components/schemas/IsPrivate'
         exercises:
           type: array
           description: In the order they were sent, with each exercise only once.
@@ -777,7 +780,7 @@ components:
             $ref: '#/components/schemas/Workout'
     PutWorkoutRequest:
       type: object
-      required: [started_at, completed_at, exercises]
+      required: [started_at, completed_at, is_private, exercises]
       properties:
         template_id:
           type: string
@@ -794,6 +797,8 @@ components:
         completed_at:
           type: string
           format: date-time
+        is_private:
+          $ref: '#/components/schemas/IsPrivate'
         exercises:
           type: array
           description: Must have at least one set in all.
@@ -813,7 +818,7 @@ components:
     Measurement:
       type: object
       description: What wasn't measured is left out.
-      required: [measurement_id, user_id, measured_at]
+      required: [measurement_id, user_id, measured_at, is_private]
       properties:
         measurement_id:
           type: string
@@ -823,6 +828,8 @@ components:
         measured_at:
           type: string
           format: date-time
+        is_private:
+          $ref: '#/components/schemas/IsPrivate'
         weight_grams:
           $ref: '#/components/schemas/WeightGrams'
         shoulders_millimeters:
@@ -860,12 +867,14 @@ components:
     PutMeasurementRequest:
       type: object
       description: Leave out what wasn't measured. At least one value is needed.
-      required: [measured_at]
-      minProperties: 2
+      required: [measured_at, is_private]
+      minProperties: 3
       properties:
         measured_at:
           type: string
           format: date-time
+        is_private:
+          $ref: '#/components/schemas/IsPrivate'
         weight_grams:
           $ref: '#/components/schemas/WeightGrams'
         shoulders_millimeters:
@@ -892,6 +901,10 @@ components:
           $ref: '#/components/schemas/Millimeters'
         right_calf_millimeters:
           $ref: '#/components/schemas/Millimeters'
+    IsPrivate:
+      type: boolean
+      description: Whether it's only for the user who logged it, and hidden from their friends.
+      examples: [false]
     WeightGrams:
       type: integer
       minimum: 1

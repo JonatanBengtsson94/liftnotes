@@ -25,7 +25,8 @@ class PendingWorkoutDaoTest {
         templateIsNew = true,
         name = "Push day",
         startedAt = Instant.parse("2026-10-04T17:00:00Z"),
-        completedAt = Instant.parse("2026-10-04T18:00:00Z")
+        completedAt = Instant.parse("2026-10-04T18:00:00Z"),
+        isPrivate = false
     )
     private val legDay = PendingWorkoutEntity(
         workoutId = testId(21),
@@ -33,7 +34,8 @@ class PendingWorkoutDaoTest {
         templateIsNew = false,
         name = "Leg day",
         startedAt = Instant.parse("2026-10-03T17:00:00Z"),
-        completedAt = Instant.parse("2026-10-03T18:00:00Z")
+        completedAt = Instant.parse("2026-10-03T18:00:00Z"),
+        isPrivate = false
     )
     private val pushDaySets = listOf(
         PendingWorkoutSetEntity(testId(20), position = 0, exerciseId = testId(1), exerciseName = "Squat (Barbell)", reps = 5, weightGrams = 100000),
