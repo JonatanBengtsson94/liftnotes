@@ -68,7 +68,7 @@ data class WorkoutUiState(
         }
 
     /** Whether there's anything to save. */
-    val hasCompletedSets: Boolean get() = workoutExercises.any { entry -> entry.sets.any { it.completed } }
+    val hasCompletedSets: Boolean get() = workoutExercises.any { it.hasCompletedSets }
 
     /** The one of the [replaceableTemplates] that saving the workout as [name] would replace the exercises of, if any. */
     fun templateReplacedBy(name: String): String? = replaceableTemplates.find { it.equals(name.trim(), ignoreCase = true) }

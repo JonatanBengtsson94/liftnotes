@@ -8,6 +8,7 @@
 
 ### Changed
 - The button to add a friend is below your friends, and as wide as the one to add an exercise.
+- Removing an exercise while logging a workout only asks first if you have completed any of its sets.
 
 ## 0.6.0 - 2026-12-28
 

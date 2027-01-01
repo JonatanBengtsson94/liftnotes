@@ -40,7 +40,9 @@ fun List<WorkoutSet>.toUncompletedEntries(): List<SetEntry> = mapIndexed { index
 data class WorkoutExerciseEntry(val exercise: Exercise, val sets: List<SetEntry> = listOf(SetEntry())) {
     val allSetsCompleted: Boolean get() = sets.isNotEmpty() && sets.all { it.completed }
 
-    /** True when any set has a weight, reps or is completed, i.e. removing the exercise would lose input. */
+    val hasCompletedSets: Boolean get() = sets.any { it.completed }
+
+    /** True when any set has a weight, reps or is completed. */
     val hasEnteredSets: Boolean get() = sets.any { it.weightKg.isNotEmpty() || it.reps.isNotEmpty() || it.completed }
 }
 

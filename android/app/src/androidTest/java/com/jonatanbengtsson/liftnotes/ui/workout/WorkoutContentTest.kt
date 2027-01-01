@@ -580,8 +580,8 @@ class WorkoutContentTest {
     }
 
     @Test
-    fun removingAnExerciseWithoutEnteredSetsDoesNotAsk() {
-        setContent(WorkoutUiState(workoutExercises = listOf(WorkoutExerciseEntry(squat))))
+    fun removingAnExerciseWithoutCompletedSetsDoesNotAsk() {
+        setContent(WorkoutUiState(workoutExercises = listOf(WorkoutExerciseEntry(squat, listOf(SetEntry(weightKg = "60", reps = "5"))))))
 
         composeRule.onNodeWithContentDescription(str(R.string.workout_remove_exercise, squat.name)).performClick()
 
@@ -590,8 +590,8 @@ class WorkoutContentTest {
     }
 
     @Test
-    fun removingAnExerciseWithEnteredSetsAsksFirst() {
-        setContent(WorkoutUiState(workoutExercises = listOf(WorkoutExerciseEntry(squat, listOf(SetEntry(reps = "5"))))))
+    fun removingAnExerciseWithACompletedSetAsksFirst() {
+        setContent(WorkoutUiState(workoutExercises = listOf(WorkoutExerciseEntry(squat, listOf(SetEntry(reps = "5", completed = true), SetEntry(reps = "5", id = 1))))))
 
         composeRule.onNodeWithContentDescription(str(R.string.workout_remove_exercise, squat.name)).performClick()
 
@@ -606,7 +606,7 @@ class WorkoutContentTest {
 
     @Test
     fun cancellingTheRemovalKeepsTheExercise() {
-        setContent(WorkoutUiState(workoutExercises = listOf(WorkoutExerciseEntry(squat, listOf(SetEntry(reps = "5"))))))
+        setContent(WorkoutUiState(workoutExercises = listOf(WorkoutExerciseEntry(squat, listOf(SetEntry(reps = "5", completed = true), SetEntry(reps = "5", id = 1))))))
 
         composeRule.onNodeWithContentDescription(str(R.string.workout_remove_exercise, squat.name)).performClick()
         composeRule.onNodeWithText(str(R.string.workout_remove_exercise_cancel)).performClick()

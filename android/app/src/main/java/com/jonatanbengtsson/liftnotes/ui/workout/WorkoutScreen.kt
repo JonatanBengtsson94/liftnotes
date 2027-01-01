@@ -443,9 +443,10 @@ internal fun LazyListScope.workoutExerciseCards(
 }
 
 /**
- * The sets of an exercise as text fields. They can't be completed if [onToggleCompleted] is null. If any of
- * them has been filled in, [onRemove] is only called once the user has confirmed it. The card is raised above
- * the others when it [isDragged] by its [dragHandle], which is null if it can't be.
+ * The sets of an exercise as text fields. They can't be completed if [onToggleCompleted] is null, as when the
+ * whole workout already is. If any of them has been completed, or filled in when they can't be completed,
+ * [onRemove] is only called once the user has confirmed it. The card is raised above the others when it
+ * [isDragged] by its [dragHandle], which is null if it can't be.
  */
 @Composable
 private fun WorkoutExerciseCard(
@@ -461,6 +462,7 @@ private fun WorkoutExerciseCard(
     onRepsChange: (setIndex: Int, reps: String) -> Unit
 ) {
     var confirmRemoval by rememberSaveable { mutableStateOf(false) }
+    val hasLoggedSets = if (onToggleCompleted == null) entry.hasEnteredSets else entry.hasCompletedSets
     val defaultColors = CardDefaults.cardColors()
     val containerColor by animateColorAsState(
         if (entry.allSetsCompleted) MaterialTheme.colorScheme.primaryContainer else defaultColors.containerColor
@@ -496,7 +498,7 @@ private fun WorkoutExerciseCard(
                     )
                     Icon(imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
                 }
-                IconButton(onClick = { if (entry.hasEnteredSets) confirmRemoval = true else onRemove() }) {
+                IconButton(onClick = { if (hasLoggedSets) confirmRemoval = true else onRemove() }) {
                     Icon(
                         imageVector = Icons.Filled.Close,
                         contentDescription = stringResource(R.string.workout_remove_exercise, entry.exercise.name)
