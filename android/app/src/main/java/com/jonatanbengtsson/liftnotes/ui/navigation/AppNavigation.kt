@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavKey
@@ -90,7 +89,7 @@ sealed interface Screen : NavKey {
     @Serializable
     data object User : Screen
 
-    /** Editing the user's name and password, opened from [User]. */
+    /** Editing the user's name and password or deleting their account, opened from [User]. */
     @Serializable
     data object EditProfile : Screen
 
@@ -114,7 +113,8 @@ sealed interface Screen : NavKey {
 fun AppNavigation(modifier: Modifier = Modifier) {
     val backStack = rememberNavBackStack(Screen.StartWorkout)
     val currentScreen = backStack.last()
-    val viewModelStoreOwner = checkNotNull(LocalViewModelStoreOwner.current)
+    // Outlives the screen it's typed on, so what has been typed is still there after switching tabs.
+    val newMeasurementViewModel: EditMeasurementViewModel = viewModel(factory = EditMeasurementViewModel.factory(null))
 
     Scaffold(
         modifier = modifier,
@@ -212,8 +212,7 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                 entry<Screen.Measurements> {
                     MeasurementsScreen(
                         onMeasurementClick = { backStack.navigateTo(Screen.EditMeasurement(it)) },
-                        // Outlives the screen, so what has been typed is still there after switching tabs.
-                        newMeasurementViewModel = viewModel(viewModelStoreOwner, factory = EditMeasurementViewModel.factory(null))
+                        newMeasurementViewModel = newMeasurementViewModel
                     )
                 }
                 entry<Screen.EditMeasurement> { screen ->
@@ -228,7 +227,13 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                     )
                 }
                 entry<Screen.EditProfile> {
-                    EditProfileScreen(onClose = { backStack.close(Screen.EditProfile) })
+                    EditProfileScreen(
+                        onClose = { backStack.close(Screen.EditProfile) },
+                        onAccountDeleted = {
+                            newMeasurementViewModel.startNew()
+                            backStack.close(Screen.EditProfile)
+                        }
+                    )
                 }
                 entry<Screen.Friends> {
                     FriendsScreen(

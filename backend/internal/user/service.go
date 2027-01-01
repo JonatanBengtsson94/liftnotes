@@ -14,6 +14,8 @@ type UserRepository interface {
 	GetUserByUsername(ctx context.Context, username string) (User, error)
 	UpdateNames(ctx context.Context, userId uint32, firstName string, lastName string) (User, error)
 	UpdatePasswordHash(ctx context.Context, userId uint32, passwordHash string, keptSessionIdHash []byte) error
+	CountLogged(ctx context.Context, userId uint32) (workouts int, measurements int, err error)
+	DeleteUser(ctx context.Context, userId uint32) error
 }
 
 type UserServiceImpl struct {
@@ -46,6 +48,20 @@ func (s *UserServiceImpl) CreateUser(ctx context.Context, username string, plain
 
 func (s *UserServiceImpl) GetUser(ctx context.Context, userId uint32) (User, error) {
 	return s.repo.GetUserById(ctx, userId)
+}
+
+func (s *UserServiceImpl) GetUserByUsername(ctx context.Context, username string) (User, error) {
+	return s.repo.GetUserByUsername(ctx, username)
+}
+
+// CountLogged returns how many workouts and measurements the user has logged.
+func (s *UserServiceImpl) CountLogged(ctx context.Context, userId uint32) (workouts int, measurements int, err error) {
+	return s.repo.CountLogged(ctx, userId)
+}
+
+// DeleteUser deletes the user and everything they've logged.
+func (s *UserServiceImpl) DeleteUser(ctx context.Context, userId uint32) error {
+	return s.repo.DeleteUser(ctx, userId)
 }
 
 // ModifyUser changes the user's first and last name, and returns the user.

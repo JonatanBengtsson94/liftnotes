@@ -99,3 +99,57 @@ func (r *PostgresUserRepository) CreateUser(ctx context.Context, user User) (Use
 
 	return user, nil
 }
+
+// CountLogged returns how many workouts and measurements the user has logged.
+func (r *PostgresUserRepository) CountLogged(ctx context.Context, userId uint32) (workouts int, measurements int, err error) {
+	query := `
+		SELECT
+			(SELECT COUNT(*) FROM workouts JOIN templates USING (template_id) WHERE user_id = $1),
+			(SELECT COUNT(*) FROM measurements WHERE user_id = $1)
+	`
+	if err := r.db.QueryRow(ctx, query, userId).Scan(&workouts, &measurements); err != nil {
+		return 0, 0, fmt.Errorf("Count workouts and measurements failed: %w", err)
+	}
+	return workouts, measurements, nil
+}
+
+// DeleteUser deletes the user with their sessions, friendships and everything
+// they've logged, in one transaction.
+func (r *PostgresUserRepository) DeleteUser(ctx context.Context, userId uint32) error {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("Begin transaction failed: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	// Locking the user keeps concurrent requests from adding something that refers to them.
+	query := `SELECT user_id FROM users WHERE user_id = $1 FOR UPDATE`
+	err = tx.QueryRow(ctx, query, userId).Scan(&userId)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrUserNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("Lock user failed: %w", err)
+	}
+
+	// What refers to something goes before it. The sessions go with the user.
+	for _, query := range []string{
+		`DELETE FROM sets USING workouts, templates
+			WHERE sets.workout_id = workouts.workout_id AND workouts.template_id = templates.template_id AND templates.user_id = $1`,
+		`DELETE FROM workouts USING templates WHERE workouts.template_id = templates.template_id AND templates.user_id = $1`,
+		`DELETE FROM templates WHERE user_id = $1`,
+		`DELETE FROM exercises WHERE user_id = $1`,
+		`DELETE FROM measurements WHERE user_id = $1`,
+		`DELETE FROM friendships WHERE requester_id = $1 OR addressee_id = $1`,
+		`DELETE FROM users WHERE user_id = $1`,
+	} {
+		if _, err := tx.Exec(ctx, query, userId); err != nil {
+			return fmt.Errorf("Delete user failed: %w", err)
+		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("Commit transaction failed: %w", err)
+	}
+	return nil
+}

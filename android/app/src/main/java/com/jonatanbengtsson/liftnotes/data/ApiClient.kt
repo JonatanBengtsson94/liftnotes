@@ -51,6 +51,10 @@ class ApiClient(private val baseUrl: String, private val sessionRepository: Sess
     suspend fun <T> putOwn(path: (userId: Int) -> String, body: JSONObject, parse: (JSONObject) -> T): ApiResult<T> =
         sendWithSession("PUT", path, body, parse)
 
+    /** Deletes what's at [path], which is given the logged-in user's id, as [send] does. */
+    suspend fun deleteOwn(path: (userId: Int) -> String): ApiResult<Unit> =
+        sendWithSession("DELETE", path, body = null) {}
+
     private suspend fun <T> sendWithSession(
         method: String,
         path: (userId: Int) -> String,

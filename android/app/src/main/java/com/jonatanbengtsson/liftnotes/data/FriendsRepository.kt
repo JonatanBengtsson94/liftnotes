@@ -71,6 +71,9 @@ interface FriendsRepository {
 
     /** Fetches the measurements of the friend [userId], which are kept or forgotten like in [refreshWorkouts] if that fails. */
     suspend fun refreshMeasurements(userId: Int): FriendFetchResult
+
+    /** Forgets everything that has been fetched. */
+    fun clear()
 }
 
 class ApiFriendsRepository(
@@ -132,6 +135,12 @@ class ApiFriendsRepository(
 
     override suspend fun refreshMeasurements(userId: Int): FriendFetchResult =
         store(userId, measurementsApi.getMeasurementsOf(listOf(userId)), measurementsByUserId)
+
+    override fun clear() {
+        _friends.value = null
+        workoutsByUserId.value = emptyMap()
+        measurementsByUserId.value = emptyMap()
+    }
 
     /** Puts what was [fetched] about the friend [userId] in [byUserId], or forgets the friend if they no longer are one. */
     private fun <T> store(

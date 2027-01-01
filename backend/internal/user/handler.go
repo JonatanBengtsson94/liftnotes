@@ -13,6 +13,7 @@ import (
 type UserService interface {
 	GetUser(ctx context.Context, userId uint32) (User, error)
 	ModifyUser(ctx context.Context, userId uint32, firstName string, lastName string) (User, error)
+	DeleteUser(ctx context.Context, userId uint32) error
 }
 
 type UserHandler struct {
@@ -73,6 +74,23 @@ func (h *UserHandler) ModifyUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	httpx.WriteJSON(w, http.StatusOK, ToUserResponse(user))
+}
+
+// DeleteUser deletes the user with the user_id in the path and everything they've logged, and responds
+// 204 No Content. Any other than the authenticated user is 403 Forbidden, whether or not they exist.
+func (h *UserHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
+	userId, ok := RequireOwnUserId(w, r)
+	if !ok {
+		return
+	}
+
+	// If another request has just deleted the user, this one has nothing left to do.
+	if err := h.service.DeleteUser(r.Context(), userId); err != nil && !errors.Is(err, ErrUserNotFound) {
+		httpx.InternalError(w, err)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // RequireOwnUserId returns the authenticated user's id if it is the user_id in the path. Otherwise it

@@ -61,4 +61,11 @@ class FakeFriendsRepository : FriendsRepository {
         calls += "measurements $userId"
         return measurementsResult.await()
     }
+
+    override fun clear() {
+        calls += "clear"
+        friends.value = null
+        workouts.value = null
+        measurements.value = null
+    }
 }

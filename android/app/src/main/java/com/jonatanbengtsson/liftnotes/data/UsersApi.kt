@@ -35,6 +35,9 @@ interface UsersApi {
 
     /** Replaces the user's password [current] with [new], which ends their sessions on other devices. */
     suspend fun changePassword(current: String, new: String): ChangePasswordResult
+
+    /** Deletes the user and everything they've logged from the server. */
+    suspend fun deleteUser(): ApiResult<Unit>
 }
 
 class HttpUsersApi(private val client: ApiClient) : UsersApi {
@@ -59,4 +62,6 @@ class HttpUsersApi(private val client: ApiClient) : UsersApi {
             ApiResult.ServerError -> ChangePasswordResult.ServerError
         }
     }
+
+    override suspend fun deleteUser(): ApiResult<Unit> = client.deleteOwn { userId -> "/users/$userId" }
 }

@@ -107,7 +107,7 @@ class EditMeasurementViewModel(
         }
     }
 
-    /** Empties the form after a new measurement has been saved, to log another. */
+    /** Empties the form, to log another measurement. */
     fun startNew() {
         uiState = EditMeasurementUiState()
     }

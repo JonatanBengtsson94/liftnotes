@@ -95,6 +95,19 @@ class DataStoreSessionRepositoryTest {
     }
 
     @Test
+    fun `clearing logs out and forgets who the device belongs to, also after a restart`() = runTest {
+        val firstRun = newRunScope()
+        repository(firstRun).apply {
+            logIn("alice", 1, "session-123")
+            clear()
+            assertEquals(SessionState.LoggedOut(null), awaitSession(SessionState.LoggedOut(null)))
+        }
+        firstRun.cancel()
+
+        assertEquals(SessionState.LoggedOut(null), repository(backgroundScope).loadedSession())
+    }
+
+    @Test
     fun `ending a session that has been replaced is ignored`() = runTest {
         val repository = repository(backgroundScope)
         repository.logIn("alice", 1, "session-1")

@@ -44,6 +44,8 @@ class LoginScreenTest {
         }
 
         override suspend fun endSession(sessionId: String) = error("Not used when logging in")
+
+        override suspend fun clear() = error("Not used when logging in")
     }
 
     private lateinit var authApi: FakeAuthApi

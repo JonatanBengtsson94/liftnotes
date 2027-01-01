@@ -184,6 +184,22 @@ class ApiFriendsRepositoryTest {
     }
 
     @Test
+    fun `clearing forgets everything that was fetched`() = runTest {
+        api.friends = ApiResult.Success(Friends(friends = listOf(bob)))
+        workoutsApi.workouts = ApiResult.Success(listOf(pushDay))
+        measurementsApi.measurements = ApiResult.Success(listOf(weight))
+        repository.refresh()
+        repository.refreshWorkouts(2)
+        repository.refreshMeasurements(2)
+
+        repository.clear()
+
+        assertNull(repository.friends.value)
+        assertNull(workoutsOf(bob))
+        assertNull(repository.measurements(2).first())
+    }
+
+    @Test
     fun `workouts are kept when fetching them fails`() = runTest {
         workoutsApi.workouts = ApiResult.Success(listOf(pushDay))
         repository.refreshWorkouts(2)

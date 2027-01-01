@@ -142,6 +142,37 @@ func TestIntegration_ChangePassword_Errors(t *testing.T) {
 	assertStatus(t, send(router, http.MethodGet, otherDevice, davePath), http.StatusOK)
 }
 
+func TestIntegration_DeleteUser(t *testing.T) {
+	clearFriendships(t)
+	createDave(t)
+	router := newTestRouter(t)
+	token := mustLogin(t, router, "dave", "secret")
+	otherDevice := mustLogin(t, router, "dave", "secret")
+	alice := mustLogin(t, router, "alice", "secret")
+	own := mustCreateExercise(t, router, token, "Dave's Exercise")
+	mustCreateWorkout(t, router, token, fmt.Sprintf(`{
+		"template_name": "Dave's Day",
+		"started_at": "2026-12-30T09:00:00Z",
+		"completed_at": "2026-12-30T10:00:00Z",
+		"is_private": false,
+		"exercises": [{"exercise_id": %q, "sets": [{"reps": 5, "weight_grams": 60000}]}]
+	}`, own.ExerciseId))
+	assertStatus(t, post(router, token, "/friend-requests", `{"user_name":"alice"}`), http.StatusNoContent)
+	assertStatus(t, sendBody(router, http.MethodPut, alice, "/friends/4", ""), http.StatusNoContent)
+
+	assertStatus(t, send(router, http.MethodDelete, alice, davePath), http.StatusForbidden)
+	assertStatus(t, send(router, http.MethodGet, otherDevice, davePath), http.StatusOK)
+
+	assertStatus(t, send(router, http.MethodDelete, token, davePath), http.StatusNoContent)
+
+	assertStatus(t, send(router, http.MethodGet, token, davePath), http.StatusUnauthorized)
+	assertStatus(t, send(router, http.MethodGet, otherDevice, davePath), http.StatusUnauthorized)
+	assertStatus(t, login(router, "dave", "secret"), http.StatusUnauthorized)
+	none := []user.UserResponse{}
+	assertFriendsResponse(t, router, alice, friend.FriendsResponse{Friends: none, IncomingRequests: none, SentRequests: none})
+	assertStatus(t, send(router, http.MethodGet, alice, "/workouts?user_id=4"), http.StatusForbidden)
+}
+
 func TestIntegration_SessionOutlivesTheServer(t *testing.T) {
 	token := mustLogin(t, newTestRouter(t), "alice", "secret")
 
@@ -160,6 +191,7 @@ func TestIntegration_Users_OnlyYourself(t *testing.T) {
 		assertStatus(t, send(router, http.MethodGet, alice, "/users/"+userId), want)
 		assertStatus(t, sendBody(router, http.MethodPut, alice, "/users/"+userId, names), want)
 		assertStatus(t, sendBody(router, http.MethodPut, alice, "/users/"+userId+"/password", passwords), want)
+		assertStatus(t, send(router, http.MethodDelete, alice, "/users/"+userId), want)
 	}
 
 	bob := mustLogin(t, router, "bob", "secret")

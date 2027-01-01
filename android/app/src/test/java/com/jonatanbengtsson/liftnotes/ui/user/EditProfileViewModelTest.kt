@@ -1,9 +1,12 @@
 package com.jonatanbengtsson.liftnotes.ui.user
 
 import com.jonatanbengtsson.liftnotes.R
+import com.jonatanbengtsson.liftnotes.data.AccountDeleter
 import com.jonatanbengtsson.liftnotes.data.ApiResult
 import com.jonatanbengtsson.liftnotes.data.ChangePasswordResult
+import com.jonatanbengtsson.liftnotes.data.FakeSessionRepository
 import com.jonatanbengtsson.liftnotes.data.Profile
+import com.jonatanbengtsson.liftnotes.data.SessionState
 import com.jonatanbengtsson.liftnotes.data.UsersApi
 import com.jonatanbengtsson.liftnotes.ui.login.MainDispatcherRule
 import kotlinx.coroutines.CompletableDeferred
@@ -38,12 +41,21 @@ class EditProfileViewModelTest {
             passwords += current to new
             return passwordResult.await()
         }
+
+        override suspend fun deleteUser() = error("Deleted through the AccountDeleter")
     }
 
     private val usersApi = FakeUsersApi()
-    private val viewModel by lazy { EditProfileViewModel(usersApi) }
+    private var deleteResult = CompletableDeferred<ApiResult<Unit>>()
+    private var deletions = 0
+    private val accountDeleter = AccountDeleter {
+        deletions++
+        deleteResult.await()
+    }
+    private val sessionRepository = FakeSessionRepository(SessionState.LoggedIn("session-123", 1, "alice"))
+    private val viewModel by lazy { EditProfileViewModel(usersApi, accountDeleter, sessionRepository) }
     private val alice = Profile("Alice", "Anderson")
-    private val fetched = EditProfileUiState(savedProfile = alice, firstName = "Alice", lastName = "Anderson")
+    private val fetched = EditProfileUiState(username = "alice", savedProfile = alice, firstName = "Alice", lastName = "Anderson")
 
     private fun fetchAlice() {
         viewModel
@@ -52,7 +64,7 @@ class EditProfileViewModelTest {
 
     @Test
     fun `starts from the names the server has`() {
-        assertEquals(EditProfileUiState(), viewModel.uiState)
+        assertEquals(EditProfileUiState(username = "alice"), viewModel.uiState)
         assertFalse(viewModel.uiState.canSave)
 
         fetchAlice()
@@ -65,11 +77,11 @@ class EditProfileViewModelTest {
     fun `fetching can be tried again after it failed`() {
         viewModel
         usersApi.profile.complete(ApiResult.NetworkError)
-        assertEquals(EditProfileUiState(fetchErrorMessage = R.string.edit_profile_error_network), viewModel.uiState)
+        assertEquals(EditProfileUiState(username = "alice", fetchErrorMessage = R.string.edit_profile_error_network), viewModel.uiState)
 
         usersApi.profile = CompletableDeferred()
         viewModel.retryFetch()
-        assertEquals(EditProfileUiState(), viewModel.uiState)
+        assertEquals(EditProfileUiState(username = "alice"), viewModel.uiState)
 
         fetchAlice()
         assertEquals(fetched, viewModel.uiState)
@@ -208,5 +220,59 @@ class EditProfileViewModelTest {
         usersApi.passwordResult.complete(ChangePasswordResult.Success)
 
         assertEquals(fetched.copy(firstName = "Alicia", isPasswordChanged = true), viewModel.uiState)
+    }
+
+    @Test
+    fun `deleting the account closes the dialog and the screen`() {
+        fetchAlice()
+        viewModel.openDeleteAccount()
+        assertEquals(DeleteAccountUiState(), viewModel.uiState.deleteAccount)
+
+        viewModel.deleteAccount()
+        assertEquals(DeleteAccountUiState(isDeleting = true), viewModel.uiState.deleteAccount)
+        assertFalse(viewModel.uiState.isAccountDeleted)
+        deleteResult.complete(ApiResult.Success(Unit))
+
+        assertEquals(1, deletions)
+        assertEquals(fetched.copy(isAccountDeleted = true), viewModel.uiState)
+    }
+
+    @Test
+    fun `an account that couldn't be deleted keeps the dialog open and says why`() {
+        for ((result, message) in listOf(
+            ApiResult.Unauthorized to R.string.edit_profile_error_not_logged_in,
+            ApiResult.NetworkError to R.string.edit_profile_error_network,
+            ApiResult.ServerError to R.string.edit_profile_error_server
+        )) {
+            viewModel.openDeleteAccount()
+            deleteResult = CompletableDeferred(result)
+
+            viewModel.deleteAccount()
+
+            assertEquals(DeleteAccountUiState(errorMessage = message), viewModel.uiState.deleteAccount)
+            assertFalse(viewModel.uiState.isAccountDeleted)
+        }
+    }
+
+    @Test
+    fun `while the account is being deleted the dialog stays and nothing more is sent`() {
+        viewModel.openDeleteAccount()
+        viewModel.deleteAccount()
+
+        viewModel.deleteAccount()
+        viewModel.closeDeleteAccount()
+
+        assertEquals(DeleteAccountUiState(isDeleting = true), viewModel.uiState.deleteAccount)
+        assertEquals(1, deletions)
+    }
+
+    @Test
+    fun `the dialog can be closed without deleting the account`() {
+        viewModel.openDeleteAccount()
+
+        viewModel.closeDeleteAccount()
+
+        assertNull(viewModel.uiState.deleteAccount)
+        assertEquals(0, deletions)
     }
 }

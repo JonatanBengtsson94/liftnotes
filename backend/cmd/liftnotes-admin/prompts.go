@@ -21,6 +21,12 @@ func readPassword() (string, error) {
 	return readLine(os.Stdin)
 }
 
+// readAnswer writes question to stderr and returns the line typed on stdin.
+func readAnswer(question string) (string, error) {
+	fmt.Fprint(os.Stderr, question)
+	return readLine(os.Stdin)
+}
+
 func readLine(r io.Reader) (string, error) {
 	line, err := bufio.NewReader(r).ReadString('\n')
 	if err != nil && !(errors.Is(err, io.EOF) && line != "") {

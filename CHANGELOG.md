@@ -7,9 +7,11 @@
 - Saving a workout under the name of a template it wasn't started from asks first, as the template gets the workout's exercises.
 - A switch to make a workout or measurement private, which hides it from your friends. You can set it when logging and change it by editing. Private ones have a lock, and everything is shared unless you choose otherwise.
 - Edit your profile from the user screen: change your first and last name, or your password. Changing the password logs out your other devices. Needs a connection.
+- Delete your account at the bottom of Edit profile, with everything you've logged on the server and the device. Your other devices are logged out but keep their copy.
+- `lna deleteuser` deletes any user and everything they've logged.
 - `lna setpassword` sets a new password for a user who has forgotten theirs and logs out their devices, and `lna setname` changes a user's first or last name.
 - API: workouts and measurements have `is_private`. Friends' private ones are left out of `GET /workouts` and `GET /measurements`, and get 404 Not Found from `GET /workouts/{workoutId}`.
-- API: `GET /users/{userId}`, `PUT /users/{userId}` and `PUT /users/{userId}/password`, for your own user only.
+- API: `GET`, `PUT` and `DELETE /users/{userId}`, and `PUT /users/{userId}/password`, for your own user only.
 
 ### Changed
 - The button to add a friend is below your friends, and as wide as the one to add an exercise.

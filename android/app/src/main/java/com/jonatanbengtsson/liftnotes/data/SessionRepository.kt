@@ -45,6 +45,9 @@ interface SessionRepository {
 
     /** Ends [sessionId] once the server rejects it. Ignored if another session has started since. */
     suspend fun endSession(sessionId: String)
+
+    /** Ends the session and forgets who the device belongs to, so anyone can log in on it. */
+    suspend fun clear()
 }
 
 class DataStoreSessionRepository(
@@ -80,6 +83,10 @@ class DataStoreSessionRepository(
         dataStore.edit { preferences ->
             if (preferences[SESSION_ID] == sessionId) preferences.remove(SESSION_ID)
         }
+    }
+
+    override suspend fun clear() {
+        dataStore.edit { it.clear() }
     }
 
     private companion object {

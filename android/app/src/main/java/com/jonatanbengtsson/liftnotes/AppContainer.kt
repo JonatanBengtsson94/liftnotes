@@ -6,6 +6,7 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.room.Room
+import com.jonatanbengtsson.liftnotes.data.AccountDeleter
 import com.jonatanbengtsson.liftnotes.data.ActiveWorkoutRepository
 import com.jonatanbengtsson.liftnotes.data.ApiFeedRepository
 import com.jonatanbengtsson.liftnotes.data.ApiFriendsRepository
@@ -15,6 +16,7 @@ import com.jonatanbengtsson.liftnotes.data.AuthApi
 import com.jonatanbengtsson.liftnotes.data.AutoSync
 import com.jonatanbengtsson.liftnotes.data.CompletedWorkout
 import com.jonatanbengtsson.liftnotes.data.DataStoreSessionRepository
+import com.jonatanbengtsson.liftnotes.data.DefaultAccountDeleter
 import com.jonatanbengtsson.liftnotes.data.DefaultSyncRepository
 import com.jonatanbengtsson.liftnotes.data.ExercisesRepository
 import com.jonatanbengtsson.liftnotes.data.FeedRepository
@@ -47,6 +49,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.withContext
 
 /** The objects that live as long as the app, shared by the view models that need them. */
 class AppContainer(context: Context) {
@@ -113,6 +116,16 @@ class AppContainer(context: Context) {
     val friendsRepository: FriendsRepository = ApiFriendsRepository(HttpFriendsApi(apiClient), workoutsApi, measurementsApi)
 
     val feedRepository: FeedRepository = ApiFeedRepository(workoutsApi, measurementsApi)
+
+    val accountDeleter: AccountDeleter = DefaultAccountDeleter(
+        usersApi,
+        sessionRepository,
+        autoSync.state,
+        activeWorkoutRepository,
+        friendsRepository,
+        clearDatabase = { withContext(Dispatchers.IO) { database.clearAllTables() } },
+        applicationScope
+    )
 
     /** The workouts of the friend [friendId], once they have been fetched, or the user's own if it's null. */
     fun completedWorkouts(friendId: Int?): Flow<List<CompletedWorkout>> =

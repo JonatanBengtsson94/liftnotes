@@ -19,6 +19,11 @@ var alice = user.User{UserId: 1, UserName: "alice", PasswordHash: "hash", FirstN
 type mockUserService struct {
 	getUserFunc    func(ctx context.Context, userId uint32) (user.User, error)
 	modifyUserFunc func(ctx context.Context, userId uint32, firstName string, lastName string) (user.User, error)
+	deleteUserFunc func(ctx context.Context, userId uint32) error
+}
+
+func (m *mockUserService) DeleteUser(ctx context.Context, userId uint32) error {
+	return m.deleteUserFunc(ctx, userId)
 }
 
 func (m *mockUserService) GetUser(ctx context.Context, userId uint32) (user.User, error) {
@@ -106,4 +111,36 @@ func TestUserHandler_ServiceErrors(t *testing.T) {
 			t.Errorf("expected a generic 500, got %d: %s", rec.Code, rec.Body)
 		}
 	})
+}
+
+func TestUserHandler_DeleteUser(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		err  error
+		want int
+	}{
+		{"deleted", nil, http.StatusNoContent},
+		{"already deleted", user.ErrUserNotFound, http.StatusNoContent},
+		{"other error", errors.New("db exploded"), http.StatusInternalServerError},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var gotUserId uint32
+			service := &mockUserService{
+				deleteUserFunc: func(ctx context.Context, userId uint32) error {
+					gotUserId = userId
+					return tt.err
+				},
+			}
+
+			rec := httptest.NewRecorder()
+			user.NewUserHandler(service).DeleteUser(rec, newUserRequest(http.MethodDelete, nil))
+
+			if gotUserId != 1 {
+				t.Errorf("expected DeleteUser called with 1, got %d", gotUserId)
+			}
+			if rec.Code != tt.want {
+				t.Errorf("expected status %d, got %d", tt.want, rec.Code)
+			}
+		})
+	}
 }

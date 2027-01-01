@@ -4,6 +4,7 @@
 //	lna createuser -username alice -first-name Alice -last-name Anderson
 //	lna setname -username alice -first-name Alicia
 //	lna setpassword -username alice
+//	lna deleteuser -username alice
 //
 // A password is read from stdin: prompted for twice without echo when stdin
 // is a terminal, otherwise read from the first line of input. Only its hash
@@ -31,21 +32,29 @@ Commands:
   createuser   add a user
   setname      change a user's first name, last name or both
   setpassword  give a user a new password and log out their devices
+  deleteuser   delete a user and everything they have logged
 
 "lna <command> -h" lists the command's flags.
 `
 
 type userService interface {
+	GetUserByUsername(ctx context.Context, username string) (user.User, error)
+	CountLogged(ctx context.Context, userId uint32) (workouts int, measurements int, err error)
 	CreateUser(ctx context.Context, username string, plainPassword string, firstName string, lastName string) (user.User, error)
 	SetNames(ctx context.Context, username string, firstName string, lastName string) (user.User, error)
 	SetPassword(ctx context.Context, username string, plainPassword string) error
+	DeleteUser(ctx context.Context, userId uint32) error
 }
 
-// passwordReader returns the password the user typed.
-type passwordReader func() (string, error)
+// prompts ask whoever runs the command for something, and return what they
+// typed.
+type prompts struct {
+	password func() (string, error)
+	answer   func(question string) (string, error)
+}
 
 // command is what the arguments ask for, ready to run.
-type command func(ctx context.Context, readPassword passwordReader, stdout io.Writer, service userService) error
+type command func(ctx context.Context, ask prompts, stdout io.Writer, service userService) error
 
 func main() {
 	run, err := parse(os.Args[1:], os.Stderr)
@@ -74,7 +83,7 @@ func main() {
 
 	service := user.NewUserService(user.NewPostgresUserRepository(pool))
 
-	if err := run(ctx, readPassword, os.Stdout, service); err != nil {
+	if err := run(ctx, prompts{password: readPassword, answer: readAnswer}, os.Stdout, service); err != nil {
 		fail(err)
 	}
 }
@@ -100,6 +109,8 @@ func parse(args []string, stderr io.Writer) (command, error) {
 		return parseSetName(args[1:], stderr)
 	case "setpassword":
 		return parseSetPassword(args[1:], stderr)
+	case "deleteuser":
+		return parseDeleteUser(args[1:], stderr)
 	case "help", "-h", "-help", "--help":
 		fmt.Fprint(stderr, usage)
 		return nil, flag.ErrHelp
@@ -132,8 +143,8 @@ func parseCreateUser(args []string, stderr io.Writer) (command, error) {
 		return nil, errors.New("-username, -first-name and -last-name are required")
 	}
 
-	return func(ctx context.Context, readPassword passwordReader, stdout io.Writer, service userService) error {
-		plainPassword, err := readPassword()
+	return func(ctx context.Context, ask prompts, stdout io.Writer, service userService) error {
+		plainPassword, err := ask.password()
 		if err != nil {
 			return fmt.Errorf("failed to read password: %w", err)
 		}
@@ -164,7 +175,7 @@ func parseSetName(args []string, stderr io.Writer) (command, error) {
 		return nil, errors.New("-username and at least one of -first-name and -last-name are required")
 	}
 
-	return func(ctx context.Context, _ passwordReader, stdout io.Writer, service userService) error {
+	return func(ctx context.Context, _ prompts, stdout io.Writer, service userService) error {
 		changed, err := service.SetNames(ctx, *username, *firstName, *lastName)
 		if err != nil {
 			return err
@@ -189,8 +200,8 @@ func parseSetPassword(args []string, stderr io.Writer) (command, error) {
 		return nil, errors.New("-username is required")
 	}
 
-	return func(ctx context.Context, readPassword passwordReader, stdout io.Writer, service userService) error {
-		plainPassword, err := readPassword()
+	return func(ctx context.Context, ask prompts, stdout io.Writer, service userService) error {
+		plainPassword, err := ask.password()
 		if err != nil {
 			return fmt.Errorf("failed to read password: %w", err)
 		}
@@ -200,6 +211,50 @@ func parseSetPassword(args []string, stderr io.Writer) (command, error) {
 		}
 
 		fmt.Fprintf(stdout, "Set the password of user %q and logged out their devices\n", *username)
+		return nil
+	}, nil
+}
+
+// parseDeleteUser returns the command that deletes a user and everything
+// they've logged, once their username has been typed again.
+func parseDeleteUser(args []string, stderr io.Writer) (command, error) {
+	flags := newFlagSet("deleteuser", stderr)
+	username := flags.String("username", "", "username of the user to delete (required)")
+	if err := flags.Parse(args); err != nil {
+		return nil, err
+	}
+
+	if *username == "" {
+		flags.Usage()
+		return nil, errors.New("-username is required")
+	}
+
+	return func(ctx context.Context, ask prompts, stdout io.Writer, service userService) error {
+		u, err := service.GetUserByUsername(ctx, *username)
+		if err != nil {
+			return err
+		}
+		workouts, measurements, err := service.CountLogged(ctx, u.UserId)
+		if err != nil {
+			return err
+		}
+
+		answer, err := ask.answer(fmt.Sprintf(
+			"This permanently deletes %s (%s %s) and everything they have logged (workouts: %d, measurements: %d).\nType the username to confirm: ",
+			u.UserName, u.FirstName, u.LastName, workouts, measurements,
+		))
+		if err != nil {
+			return fmt.Errorf("failed to read confirmation: %w", err)
+		}
+		if answer != u.UserName {
+			return errors.New("that isn't the username, so nothing was deleted")
+		}
+
+		if err := service.DeleteUser(ctx, u.UserId); err != nil {
+			return err
+		}
+
+		fmt.Fprintf(stdout, "Deleted user %q\n", u.UserName)
 		return nil
 	}, nil
 }

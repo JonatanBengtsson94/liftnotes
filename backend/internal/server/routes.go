@@ -46,6 +46,7 @@ func NewRouter(
 	mux.Handle("DELETE /measurements/{measurementId}", authMiddleware.RequireAuth(http.HandlerFunc(measurementHandler.DeleteMeasurement)))
 	mux.Handle("GET /users/{userId}", authMiddleware.RequireAuth(http.HandlerFunc(userHandler.GetUser)))
 	mux.Handle("PUT /users/{userId}", authMiddleware.RequireAuth(http.HandlerFunc(userHandler.ModifyUser)))
+	mux.Handle("DELETE /users/{userId}", authMiddleware.RequireAuth(http.HandlerFunc(userHandler.DeleteUser)))
 	mux.Handle("PUT /users/{userId}/password", authMiddleware.RequireAuth(http.HandlerFunc(authHandler.ChangePassword)))
 	mux.HandleFunc("POST /login", authHandler.Login)
 	return httpx.LoggingMiddleware(mux)

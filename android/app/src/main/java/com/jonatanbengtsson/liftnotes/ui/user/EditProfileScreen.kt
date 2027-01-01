@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -22,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,10 +45,14 @@ import com.jonatanbengtsson.liftnotes.ui.FetchStatus
 import com.jonatanbengtsson.liftnotes.ui.SecondaryText
 import com.jonatanbengtsson.liftnotes.ui.theme.LiftnotesTheme
 
-/** Edits the user's name and password. [onClose] is called once the name is saved, or when it's left without saving. */
+/**
+ * Edits the user's name and password, and deletes their account. [onClose] is called once the name is saved, or
+ * when it's left without saving, and [onAccountDeleted] once there is no user to edit anymore.
+ */
 @Composable
 fun EditProfileScreen(
     onClose: () -> Unit,
+    onAccountDeleted: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: EditProfileViewModel = viewModel(factory = EditProfileViewModel.Factory)
 ) {
@@ -54,6 +60,9 @@ fun EditProfileScreen(
 
     LaunchedEffect(uiState.isDone) {
         if (uiState.isDone) onClose()
+    }
+    LaunchedEffect(uiState.isAccountDeleted) {
+        if (uiState.isAccountDeleted) onAccountDeleted()
     }
 
     EditProfileContent(
@@ -63,6 +72,7 @@ fun EditProfileScreen(
         onLastNameChange = viewModel::updateLastName,
         onSave = viewModel::save,
         onChangePassword = viewModel::openChangePassword,
+        onDeleteAccount = viewModel::openDeleteAccount,
         onClose = onClose,
         modifier = modifier
     )
@@ -71,6 +81,14 @@ fun EditProfileScreen(
             uiState = uiState.changePassword,
             onChange = viewModel::changePassword,
             onDismiss = viewModel::closeChangePassword
+        )
+    }
+    if (uiState.deleteAccount != null && uiState.username != null) {
+        DeleteAccountDialog(
+            username = uiState.username,
+            uiState = uiState.deleteAccount,
+            onDelete = viewModel::deleteAccount,
+            onDismiss = viewModel::closeDeleteAccount
         )
     }
 }
@@ -83,6 +101,7 @@ fun EditProfileContent(
     onLastNameChange: (String) -> Unit,
     onSave: () -> Unit,
     onChangePassword: () -> Unit,
+    onDeleteAccount: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -121,6 +140,13 @@ fun EditProfileContent(
                 Text(stringResource(R.string.edit_profile_change_password))
             }
             if (uiState.isPasswordChanged) SecondaryText(stringResource(R.string.edit_profile_password_changed))
+            TextButton(
+                onClick = onDeleteAccount,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+            ) {
+                Text(stringResource(R.string.edit_profile_delete_account))
+            }
         }
     }
 
@@ -189,6 +215,7 @@ fun EditProfileContentPreview() {
             onLastNameChange = {},
             onSave = {},
             onChangePassword = {},
+            onDeleteAccount = {},
             onClose = {}
         )
     }
@@ -205,6 +232,7 @@ fun EditProfileContentErrorPreview() {
             onLastNameChange = {},
             onSave = {},
             onChangePassword = {},
+            onDeleteAccount = {},
             onClose = {}
         )
     }

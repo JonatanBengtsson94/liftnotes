@@ -107,6 +107,12 @@ Users change their own name and password in the app. `lna setname` changes a use
 
     docker compose exec backend lna setpassword -username alice
 
+Users can also delete themselves in the app. `lna deleteuser` deletes any user, with everything they've logged, once the username has been typed again:
+
+    docker compose exec backend lna deleteuser -username alice
+
+Their phone is logged out, but keeps its copy of what they've logged. To log in as someone else on it, clear the app's data first.
+
 #### Database migrations
 The backend runs the migrations in `backend/migrations` that the database hasn't had yet each time it starts, with [golang-migrate](https://github.com/golang-migrate/migrate), which keeps the version in the `schema_migrations` table. If one fails, the backend logs why and doesn't start.
 

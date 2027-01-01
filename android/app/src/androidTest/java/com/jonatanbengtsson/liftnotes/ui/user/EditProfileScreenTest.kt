@@ -21,9 +21,12 @@ import com.jonatanbengtsson.liftnotes.R
 import com.jonatanbengtsson.liftnotes.data.ApiResult
 import com.jonatanbengtsson.liftnotes.data.ChangePasswordResult
 import com.jonatanbengtsson.liftnotes.data.Profile
+import com.jonatanbengtsson.liftnotes.data.SessionRepository
+import com.jonatanbengtsson.liftnotes.data.SessionState
 import com.jonatanbengtsson.liftnotes.data.UsersApi
 import com.jonatanbengtsson.liftnotes.ui.WithoutKeyboard
 import com.jonatanbengtsson.liftnotes.ui.theme.LiftnotesTheme
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -53,17 +56,27 @@ class EditProfileScreenTest {
             password = new
             return ChangePasswordResult.Success
         }
+
+        override suspend fun deleteUser() = error("Deleted through the AccountDeleter")
     }
 
     private val usersApi = FakeUsersApi()
     private var closes = 0
+    private var deletions = 0
+    private var deleteResult: ApiResult<Unit> = ApiResult.Success(Unit)
+    private val sessionRepository = object : SessionRepository {
+        override val session = MutableStateFlow(SessionState.LoggedIn("session-123", 1, "alice"))
+        override suspend fun logIn(username: String, userId: Int, sessionId: String) = error("Not used when editing the profile")
+        override suspend fun endSession(sessionId: String) = error("Not used when editing the profile")
+        override suspend fun clear() = error("Not used when editing the profile")
+    }
 
     private fun setContent() {
         // On the main thread, like viewModel() would, since it updates its state as it starts.
-        val viewModel = composeRule.runOnUiThread { EditProfileViewModel(usersApi) }
+        val viewModel = composeRule.runOnUiThread { EditProfileViewModel(usersApi, { deleteResult }, sessionRepository) }
         composeRule.setContent {
             LiftnotesTheme {
-                WithoutKeyboard { EditProfileScreen(onClose = { closes++ }, viewModel = viewModel) }
+                WithoutKeyboard { EditProfileScreen(onClose = { closes++ }, onAccountDeleted = { deletions++ }, viewModel = viewModel) }
             }
         }
     }
@@ -206,5 +219,41 @@ class EditProfileScreenTest {
 
         node(R.string.change_password_current).assertDoesNotExist()
         node(R.string.edit_profile_password_changed).assertDoesNotExist()
+    }
+
+    @Test
+    fun theAccountIsDeletedOnceTheUsernameIsTyped() {
+        deleteResult = ApiResult.NetworkError
+        setContent()
+        node(R.string.edit_profile_delete_account).performClick()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.delete_account_text, "alice")).assertIsDisplayed()
+        node(R.string.delete_account_confirm).assertIsNotEnabled()
+        node(R.string.delete_account_username).performTextInput("alic")
+        node(R.string.delete_account_confirm).assertIsNotEnabled()
+
+        node(R.string.delete_account_username).performTextReplacement("alice")
+        node(R.string.delete_account_confirm).performClick()
+
+        node(R.string.edit_profile_error_network).assertIsDisplayed()
+        assertEquals(0, deletions)
+
+        deleteResult = ApiResult.Success(Unit)
+        node(R.string.delete_account_confirm).performClick()
+
+        node(R.string.delete_account_title).assertDoesNotExist()
+        assertEquals(1, deletions)
+        assertEquals(0, closes)
+    }
+
+    @Test
+    fun deletingTheAccountCanBeCancelled() {
+        setContent()
+        node(R.string.edit_profile_delete_account).performClick()
+        node(R.string.delete_account_username).performTextInput("alice")
+
+        node(R.string.delete_account_cancel).performClick()
+
+        node(R.string.delete_account_title).assertDoesNotExist()
+        assertEquals(0, deletions)
     }
 }

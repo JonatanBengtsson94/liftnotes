@@ -38,12 +38,12 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-func staticPassword(p string) passwordReader {
-	return func() (string, error) { return p, nil }
+func staticPassword(p string) prompts {
+	return prompts{password: func() (string, error) { return p, nil }}
 }
 
 // runCommand runs the command that args ask for on the test database, and returns what it prints.
-func runCommand(t *testing.T, readPassword passwordReader, args ...string) (string, error) {
+func runCommand(t *testing.T, ask prompts, args ...string) (string, error) {
 	t.Helper()
 	run, err := parse(args, &bytes.Buffer{})
 	if err != nil {
@@ -51,7 +51,7 @@ func runCommand(t *testing.T, readPassword passwordReader, args ...string) (stri
 	}
 	service := user.NewUserService(user.NewPostgresUserRepository(testPool))
 	var stdout bytes.Buffer
-	err = run(t.Context(), readPassword, &stdout, service)
+	err = run(t.Context(), ask, &stdout, service)
 	return stdout.String(), err
 }
 
@@ -73,11 +73,12 @@ func TestParse_InvalidArguments(t *testing.T) {
 		wantStderr string
 	}{
 		{"no command", nil, "Commands:"},
-		{"unknown command", []string{"deleteuser"}, "Commands:"},
+		{"unknown command", []string{"renameuser"}, "Commands:"},
 		{"createuser without names", []string{"createuser", "-username", "alice"}, "-first-name"},
 		{"setname without username", []string{"setname", "-first-name", "Alice"}, "-username"},
 		{"setname without names", []string{"setname", "-username", "alice"}, "-first-name"},
 		{"setpassword without username", []string{"setpassword"}, "-username"},
+		{"deleteuser without username", []string{"deleteuser"}, "-username"},
 		{"unknown flag", []string{"setpassword", "-user", "alice"}, "-username"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -105,6 +106,7 @@ func TestParse_Help(t *testing.T) {
 		{[]string{"createuser", "-h"}, "-first-name"},
 		{[]string{"setname", "-h"}, "-first-name"},
 		{[]string{"setpassword", "-h"}, "-username"},
+		{[]string{"deleteuser", "-h"}, "-username"},
 	} {
 		t.Run(strings.Join(tt.args, " "), func(t *testing.T) {
 			var stderr bytes.Buffer
@@ -160,7 +162,6 @@ func TestCreateUser_UsernameTaken(t *testing.T) {
 }
 
 func TestSetName(t *testing.T) {
-	noPassword := func() (string, error) { return "", errors.New("setname should not ask for a password") }
 	if _, err := runCommand(t, staticPassword("secret"), "createuser", "-username", "grace", "-first-name", "Grace", "-last-name", "Green"); err != nil {
 		t.Fatalf("createuser returned error: %v", err)
 	}
@@ -173,7 +174,7 @@ func TestSetName(t *testing.T) {
 		{[]string{"-first-name", "Gracie"}, "User \"grace\" is now named Gracie Gray\n"},
 		{[]string{"-first-name", "Anna Maria", "-last-name", "von Essen"}, "User \"grace\" is now named Anna Maria von Essen\n"},
 	} {
-		stdout, err := runCommand(t, noPassword, append([]string{"setname", "-username", "grace"}, tt.args...)...)
+		stdout, err := runCommand(t, prompts{}, append([]string{"setname", "-username", "grace"}, tt.args...)...)
 		if err != nil {
 			t.Fatalf("setname %v returned error: %v", tt.args, err)
 		}
@@ -182,7 +183,7 @@ func TestSetName(t *testing.T) {
 		}
 	}
 
-	if _, err := runCommand(t, noPassword, "setname", "-username", "nobody", "-first-name", "Anna"); !errors.Is(err, user.ErrUserNotFound) {
+	if _, err := runCommand(t, prompts{}, "setname", "-username", "nobody", "-first-name", "Anna"); !errors.Is(err, user.ErrUserNotFound) {
 		t.Errorf("expected ErrUserNotFound, got %v", err)
 	}
 	if !password.Matches(storedHash(t, "grace"), "secret") {
@@ -242,7 +243,7 @@ func TestPasswordReadError_ChangesNothing(t *testing.T) {
 		t.Fatalf("createuser returned error: %v", err)
 	}
 	wantErr := errors.New("passwords do not match")
-	failing := func() (string, error) { return "", wantErr }
+	failing := prompts{password: func() (string, error) { return "", wantErr }}
 
 	if _, err := runCommand(t, failing, "createuser", "-username", "frank", "-first-name", "Frank", "-last-name", "Foster"); !errors.Is(err, wantErr) {
 		t.Errorf("createuser: expected error to wrap %v, got %v", wantErr, err)
@@ -256,5 +257,60 @@ func TestPasswordReadError_ChangesNothing(t *testing.T) {
 	}
 	if !password.Matches(storedHash(t, "erin"), "secret") {
 		t.Error("expected the password to be left as it was")
+	}
+}
+
+func TestDeleteUser(t *testing.T) {
+	for _, username := range []string{"heidi", "ivan"} {
+		if _, err := runCommand(t, staticPassword("secret"), "createuser", "-username", username, "-first-name", "First", "-last-name", "Last"); err != nil {
+			t.Fatalf("createuser returned error: %v", err)
+		}
+	}
+	query := `INSERT INTO measurements (user_id, measured_at, weight_grams) SELECT user_id, now(), 82500 FROM users WHERE username = 'heidi'`
+	if _, err := testPool.Exec(t.Context(), query); err != nil {
+		t.Fatalf("failed to log a measurement: %v", err)
+	}
+	var question string
+	answering := func(answer string, err error) prompts {
+		return prompts{answer: func(q string) (string, error) {
+			question = q
+			return answer, err
+		}}
+	}
+
+	readErr := errors.New("no input")
+	if _, err := runCommand(t, answering("", readErr), "deleteuser", "-username", "heidi"); !errors.Is(err, readErr) {
+		t.Errorf("expected error to wrap %v, got %v", readErr, err)
+	}
+	for _, answer := range []string{"", "y", "ivan"} {
+		if stdout, err := runCommand(t, answering(answer, nil), "deleteuser", "-username", "heidi"); err == nil || stdout != "" {
+			t.Errorf("answering %q: expected only an error, got %v and stdout %q", answer, err, stdout)
+		}
+	}
+	if want := "heidi (First Last) and everything they have logged (workouts: 0, measurements: 1)"; !strings.Contains(question, want) {
+		t.Errorf("question = %q, want it to have %q", question, want)
+	}
+	if storedHash(t, "heidi") == "" {
+		t.Fatal("expected the user to be kept until the deletion is confirmed")
+	}
+
+	stdout, err := runCommand(t, answering("heidi", nil), "deleteuser", "-username", "heidi")
+	if err != nil {
+		t.Fatalf("deleteuser returned error: %v", err)
+	}
+	if want := "Deleted user \"heidi\"\n"; stdout != want {
+		t.Errorf("stdout = %q, want %q", stdout, want)
+	}
+	if storedHash(t, "heidi") != "" {
+		t.Error("expected the user to be deleted")
+	}
+	if storedHash(t, "ivan") == "" {
+		t.Error("expected another user to be kept")
+	}
+}
+
+func TestDeleteUser_UnknownUserIsNotAskedAbout(t *testing.T) {
+	if _, err := runCommand(t, prompts{}, "deleteuser", "-username", "nobody"); !errors.Is(err, user.ErrUserNotFound) {
+		t.Errorf("expected ErrUserNotFound, got %v", err)
 	}
 }

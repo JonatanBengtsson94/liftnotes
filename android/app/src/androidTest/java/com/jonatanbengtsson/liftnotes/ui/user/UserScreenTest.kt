@@ -33,6 +33,8 @@ class UserScreenTest {
         }
 
         override suspend fun endSession(sessionId: String) = error("Not used on the user screen")
+
+        override suspend fun clear() = error("Not used on the user screen")
     }
 
     private lateinit var sessionRepository: FakeSessionRepository

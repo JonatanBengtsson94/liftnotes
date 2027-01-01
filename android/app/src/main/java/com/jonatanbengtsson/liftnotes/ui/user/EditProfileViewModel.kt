@@ -10,14 +10,21 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.jonatanbengtsson.liftnotes.R
 import com.jonatanbengtsson.liftnotes.appContainer
+import com.jonatanbengtsson.liftnotes.data.AccountDeleter
 import com.jonatanbengtsson.liftnotes.data.ApiResult
 import com.jonatanbengtsson.liftnotes.data.ChangePasswordResult
 import com.jonatanbengtsson.liftnotes.data.Profile
+import com.jonatanbengtsson.liftnotes.data.SessionRepository
+import com.jonatanbengtsson.liftnotes.data.SessionState
 import com.jonatanbengtsson.liftnotes.data.UsersApi
 import com.jonatanbengtsson.liftnotes.data.fitsProfileName
+import com.jonatanbengtsson.liftnotes.data.owner
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 data class EditProfileUiState(
+    /** Who the user is logged in as, or null until that has been read from disk. */
+    val username: String? = null,
     /** The profile as the server has it, or null until it has been fetched. */
     val savedProfile: Profile? = null,
     /** Why the profile couldn't be fetched, or null while it's being fetched. */
@@ -32,7 +39,11 @@ data class EditProfileUiState(
     /** The dialog for changing the password, or null while it's closed. */
     val changePassword: ChangePasswordUiState? = null,
     /** True once the password has been changed. */
-    val isPasswordChanged: Boolean = false
+    val isPasswordChanged: Boolean = false,
+    /** The dialog for deleting the account, or null while it's closed. */
+    val deleteAccount: DeleteAccountUiState? = null,
+    /** True once the account has been deleted. */
+    val isAccountDeleted: Boolean = false
 ) {
     val hasChanges: Boolean get() = savedProfile != null && Profile(firstName, lastName) != savedProfile
 
@@ -46,13 +57,27 @@ data class ChangePasswordUiState(
     @StringRes val errorMessage: Int? = null
 )
 
-/** Edits the user's name and password on the server, so both need a connection. */
-class EditProfileViewModel(private val usersApi: UsersApi) : ViewModel() {
+data class DeleteAccountUiState(
+    val isDeleting: Boolean = false,
+    /** Why the account couldn't be deleted last time. */
+    @StringRes val errorMessage: Int? = null
+)
+
+/** Edits the user's name and password or deletes their account. That's done on the server, so all of it needs a connection. */
+class EditProfileViewModel(
+    private val usersApi: UsersApi,
+    private val accountDeleter: AccountDeleter,
+    sessionRepository: SessionRepository
+) : ViewModel() {
 
     var uiState by mutableStateOf(EditProfileUiState())
         private set
 
     init {
+        viewModelScope.launch {
+            val session = sessionRepository.session.first { it != SessionState.Loading }
+            uiState = uiState.copy(username = session.owner)
+        }
         fetch()
     }
 
@@ -135,9 +160,33 @@ class EditProfileViewModel(private val usersApi: UsersApi) : ViewModel() {
         }
     }
 
+    fun openDeleteAccount() {
+        uiState = uiState.copy(deleteAccount = DeleteAccountUiState())
+    }
+
+    /** Ignored while the account is being deleted, so how that went is always shown. */
+    fun closeDeleteAccount() {
+        if (uiState.deleteAccount?.isDeleting == true) return
+        uiState = uiState.copy(deleteAccount = null)
+    }
+
+    /** Deletes the account, and closes the dialog once that's done. */
+    fun deleteAccount() {
+        if (uiState.deleteAccount?.isDeleting != false) return
+        uiState = uiState.copy(deleteAccount = DeleteAccountUiState(isDeleting = true))
+
+        viewModelScope.launch {
+            val errorMessage = (accountDeleter.deleteAccount() as? ApiResult.Failure)?.message
+            uiState = uiState.copy(
+                deleteAccount = errorMessage?.let { DeleteAccountUiState(errorMessage = it) },
+                isAccountDeleted = errorMessage == null
+            )
+        }
+    }
+
     companion object {
         val Factory = viewModelFactory {
-            initializer { EditProfileViewModel(appContainer.usersApi) }
+            initializer { EditProfileViewModel(appContainer.usersApi, appContainer.accountDeleter, appContainer.sessionRepository) }
         }
     }
 }

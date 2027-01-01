@@ -563,6 +563,24 @@ paths:
         '403':
           $ref: '#/components/responses/NotYou'
 
+    delete:
+      tags: [Users]
+      operationId: deleteUser
+      summary: Delete your user
+      description: >-
+        Deletes you and everything you've logged: your workouts, templates, exercises and measurements. It also ends your
+        friendships and all your sessions. This can't be undone.
+      responses:
+        '204':
+          description: The user is deleted.
+        '400':
+          $ref: '#/components/responses/Error'
+          description: The id is invalid.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/NotYou'
+
   /users/{userId}/password:
     parameters:
       - $ref: '#/components/parameters/OwnUserId'

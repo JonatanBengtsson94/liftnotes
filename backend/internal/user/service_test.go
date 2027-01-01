@@ -34,6 +34,14 @@ func (m *mockUserRepository) UpdatePasswordHash(ctx context.Context, userId uint
 	return m.updatePasswordHashFunc(ctx, userId, passwordHash, keptSessionIdHash)
 }
 
+func (m *mockUserRepository) CountLogged(ctx context.Context, userId uint32) (int, int, error) {
+	panic("CountLogged should not be called")
+}
+
+func (m *mockUserRepository) DeleteUser(ctx context.Context, userId uint32) error {
+	panic("DeleteUser should not be called")
+}
+
 func (m *mockUserRepository) CreateUser(ctx context.Context, u user.User) (user.User, error) {
 	return m.createUserFunc(ctx, u)
 }

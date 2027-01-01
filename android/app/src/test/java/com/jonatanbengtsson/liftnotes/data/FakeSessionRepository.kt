@@ -17,4 +17,8 @@ class FakeSessionRepository(session: SessionState = SessionState.LoggedOut(null)
         val current = session.value
         if (current is SessionState.LoggedIn && current.sessionId == sessionId) session.value = SessionState.LoggedOut(current.username)
     }
+
+    override suspend fun clear() {
+        session.value = SessionState.LoggedOut(null)
+    }
 }

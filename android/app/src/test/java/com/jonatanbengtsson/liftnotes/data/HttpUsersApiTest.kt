@@ -65,6 +65,18 @@ class HttpUsersApiTest {
     }
 
     @Test
+    fun `deleteUser deletes the logged-in user`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(204))
+
+        assertEquals(ApiResult.Success(Unit), api.deleteUser())
+
+        val request = server.takeRequest()
+        assertEquals("DELETE", request.method)
+        assertEquals("/users/1", request.path)
+        assertEquals(0, request.bodySize)
+    }
+
+    @Test
     fun `a wrong password is told apart from other errors and keeps the session`() = runTest {
         for ((status, result) in listOf(
             403 to ChangePasswordResult.WrongPassword,
