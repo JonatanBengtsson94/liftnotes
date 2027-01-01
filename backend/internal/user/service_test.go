@@ -164,3 +164,97 @@ func TestUserService_ModifyUser_InvalidNames(t *testing.T) {
 		})
 	}
 }
+
+func TestUserService_SetPassword_StoresHashedPassword(t *testing.T) {
+	var gotUserId uint32
+	var gotHash string
+	repo := &mockUserRepository{
+		getUserByUsernameFunc: func(ctx context.Context, username string) (user.User, error) {
+			if username != "alice" {
+				t.Errorf("expected username alice, got %q", username)
+			}
+			return user.User{UserId: 7, UserName: username}, nil
+		},
+		updatePasswordHashFunc: func(ctx context.Context, userId uint32, passwordHash string) error {
+			gotUserId, gotHash = userId, passwordHash
+			return nil
+		},
+	}
+
+	if err := user.NewUserService(repo).SetPassword(t.Context(), "alice", "secret"); err != nil {
+		t.Fatalf("SetPassword returned error: %v", err)
+	}
+
+	if gotUserId != 7 {
+		t.Errorf("expected the password of user 7 to be updated, got user %d", gotUserId)
+	}
+	if !password.Matches(gotHash, "secret") {
+		t.Error("expected the stored hash to match the password")
+	}
+}
+
+func TestUserService_SetPassword_Errors(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		userErr       error
+		plainPassword string
+		want          error
+	}{
+		{"unknown user", user.ErrUserNotFound, "secret", user.ErrUserNotFound},
+		{"empty password", nil, "", password.ErrPasswordRequired},
+		{"long password", nil, strings.Repeat("a", 73), password.ErrPasswordTooLong},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := &mockUserRepository{
+				getUserByUsernameFunc: func(ctx context.Context, username string) (user.User, error) {
+					return user.User{UserId: 7}, tc.userErr
+				},
+				updatePasswordHashFunc: func(ctx context.Context, userId uint32, passwordHash string) error {
+					t.Fatal("UpdatePasswordHash should not be called")
+					return nil
+				},
+			}
+
+			if err := user.NewUserService(repo).SetPassword(t.Context(), "alice", tc.plainPassword); !errors.Is(err, tc.want) {
+				t.Errorf("expected %v, got %v", tc.want, err)
+			}
+		})
+	}
+}
+
+func TestUserService_SetNames(t *testing.T) {
+	for _, tc := range []struct {
+		name                        string
+		firstName, lastName         string
+		wantFirstName, wantLastName string
+		wantErr                     error
+	}{
+		{"both names", "Alicia", "Andersson", "Alicia", "Andersson", nil},
+		{"only the first name", "Alicia", "", "Alicia", "Anderson", nil},
+		{"only the last name", "", "Andersson", "Alice", "Andersson", nil},
+		{"blank name", " ", "Andersson", "", "", user.ErrNameRequired},
+		{"long name", "Alicia", strings.Repeat("a", user.MaxNameLength+1), "", "", user.ErrNameTooLong},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var gotFirstName, gotLastName string
+			repo := &mockUserRepository{
+				getUserByUsernameFunc: func(ctx context.Context, username string) (user.User, error) { return alice, nil },
+				updateNamesFunc: func(ctx context.Context, userId uint32, firstName string, lastName string) (user.User, error) {
+					if userId != alice.UserId {
+						t.Errorf("expected user %d to be updated, got %d", alice.UserId, userId)
+					}
+					gotFirstName, gotLastName = firstName, lastName
+					return user.User{}, nil
+				},
+			}
+
+			_, err := user.NewUserService(repo).SetNames(t.Context(), "alice", tc.firstName, tc.lastName)
+			if !errors.Is(err, tc.wantErr) {
+				t.Errorf("expected error %v, got %v", tc.wantErr, err)
+			}
+			if gotFirstName != tc.wantFirstName || gotLastName != tc.wantLastName {
+				t.Errorf("stored names = %q %q, want %q %q", gotFirstName, gotLastName, tc.wantFirstName, tc.wantLastName)
+			}
+		})
+	}
+}

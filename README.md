@@ -83,19 +83,31 @@ These credentials are for local development only.
 #### API documentation
 [`contract/openapi.yaml`](contract/openapi.yaml) describes every endpoint, with its parameters, bodies and errors. Swagger UI shows it at `localhost:8081`; reload the page after editing the file. It's for reading only, so send requests with `curl`, as below.
 
-#### Create a user
-There is intentionally no registration endpoint. Create users with the `createuser` command, which stores only a bcrypt hash of the password (from `docker/`):
+#### Manage users
+`lna`, short for liftnotes-admin, manages the users from the terminal. `lna help` lists its commands. Run it in the backend's container, from `docker/`.
 
-    docker compose exec backend createuser -username alice -first-name Alice -last-name Anderson
+There is intentionally no registration endpoint. Create users with `lna createuser`, which stores only a bcrypt hash of the password:
 
-You will be prompted for the password twice. When stdin is not a terminal, the password is read from the first line of input instead:
+    docker compose exec backend lna createuser -username alice -first-name Alice -last-name Anderson
 
-    echo 'secret' | docker compose exec -T backend createuser -username alice -first-name Alice -last-name Anderson
+The command prompts for the password twice. When stdin is not a terminal, the password is read from the first line of input instead:
+
+    echo 'secret' | docker compose exec -T backend lna createuser -username alice -first-name Alice -last-name Anderson
 
 Then log in and use the returned `session_id` and `user_id`:
 
     curl -X POST localhost:8080/login -d '{"username":"alice","password":"secret"}'
     curl "localhost:8080/workouts?user_id=<user_id>" -H "Authorization: Bearer <session_id>"
+
+Users change their own name and password in the app. `lna setname` changes a user's first name, last name or both:
+
+    docker compose exec backend lna setname -username alice -last-name Andersson
+
+`lna setpassword` sets a new password for a user who has forgotten theirs. It's read in the same way as for `createuser`:
+
+    docker compose exec backend lna setpassword -username alice
+
+Devices that are logged in as the user stay so until the backend restarts.
 
 #### Database migrations
 The backend runs the migrations in `backend/migrations` that the database hasn't had yet each time it starts, with [golang-migrate](https://github.com/golang-migrate/migrate), which keeps the version in the `schema_migrations` table. If one fails, the backend logs why and doesn't start.
@@ -150,7 +162,7 @@ UI tests, on a connected device or a running emulator:
 Pushing a `v*` tag makes CI publish a GitHub release for the tag, with that version's section of `CHANGELOG.md` as the notes. It holds:
 
 - the signed APK, `liftnotes-vX.Y.Z.apk`
-- the backend and the `createuser` tool as static Linux binaries for amd64 and arm64, such as `liftnotes-server-linux-amd64`, which need nothing else installed; the migrations are built in
+- the backend and the admin tool `lna` as static Linux binaries for amd64 and arm64, such as `liftnotes-server-linux-amd64` and `liftnotes-admin-linux-amd64`, which need nothing else installed; the migrations are built in
 - `SHA256SUMS`, to check the downloads with `sha256sum -c SHA256SUMS --ignore-missing`
 
 The backend is also pushed as the image `ghcr.io/jonatanbengtsson94/liftnotes-backend:vX.Y.Z`.

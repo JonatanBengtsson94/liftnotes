@@ -1,6 +1,7 @@
 package user
 
 import (
+	"cmp"
 	"context"
 	"strings"
 
@@ -53,4 +54,30 @@ func (s *UserServiceImpl) ModifyUser(ctx context.Context, userId uint32, firstNa
 		return User{}, err
 	}
 	return s.repo.UpdateNames(ctx, userId, firstName, lastName)
+}
+
+// SetNames changes the first and last name of the user named username, and
+// returns the user. A name that is empty is left as it is.
+func (s *UserServiceImpl) SetNames(ctx context.Context, username string, firstName string, lastName string) (User, error) {
+	user, err := s.repo.GetUserByUsername(ctx, username)
+	if err != nil {
+		return User{}, err
+	}
+	return s.ModifyUser(ctx, user.UserId, cmp.Or(firstName, user.FirstName), cmp.Or(lastName, user.LastName))
+}
+
+// SetPassword replaces the password of the user named username, without
+// knowing the one they have.
+func (s *UserServiceImpl) SetPassword(ctx context.Context, username string, plainPassword string) error {
+	user, err := s.repo.GetUserByUsername(ctx, username)
+	if err != nil {
+		return err
+	}
+
+	hash, err := password.Hash(plainPassword)
+	if err != nil {
+		return err
+	}
+
+	return s.repo.UpdatePasswordHash(ctx, user.UserId, hash)
 }

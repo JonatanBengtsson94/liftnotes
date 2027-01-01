@@ -9,7 +9,7 @@ COPY . .
 
 ARG VERSION=dev
 RUN CGO_ENABLED=0 go build -ldflags "-X main.version=${VERSION}" -o /out/server ./cmd
-RUN CGO_ENABLED=0 go build -o /out/createuser ./cmd/createuser
+RUN CGO_ENABLED=0 go build -o /out/lna ./cmd/liftnotes-admin
 
 FROM alpine:3.24
 

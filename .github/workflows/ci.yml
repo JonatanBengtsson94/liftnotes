@@ -91,7 +91,7 @@ jobs:
             GOOS=linux GOARCH=$arch CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=$GITHUB_REF_NAME" \
               -o "dist/liftnotes-server-linux-$arch" ./cmd
             GOOS=linux GOARCH=$arch CGO_ENABLED=0 go build -trimpath \
-              -o "dist/liftnotes-createuser-linux-$arch" ./cmd/createuser
+              -o "dist/liftnotes-admin-linux-$arch" ./cmd/liftnotes-admin
           done
       - uses: actions/upload-artifact@v7
         with:
